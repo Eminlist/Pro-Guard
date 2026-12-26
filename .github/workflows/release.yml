@@ -49,6 +49,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: gradle --no-daemon :admin:assembleDebug :child:assembleDebug
       - name: Publish ProGuard™ GitHub Release
         uses: softprops/action-gh-release@v2
@@ -58,7 +59,7 @@ jobs:
           body: |
             # ProGuard™ 0.3.0
 
-            Includes Admin and Child APKs, Firebase sign-in, single-use device pairing, Firestore consent-setting sync, and custom launcher icons.
+            Includes Admin and Child APKs, Firebase sign-in, single-use device pairing, Firestore consent-setting sync, battery status, and custom launcher icons.
 
             Location tracking, screen-time statistics, notifications, and media upload are not yet enabled. Publish the repository's Firestore rules in Firebase Console before pairing devices.
           draft: false
