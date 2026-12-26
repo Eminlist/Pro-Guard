@@ -55,6 +55,12 @@ private fun ChildAuthScreen(onSignedIn: () -> Unit) {
             .build()
     }
     val googleClient = remember { GoogleSignIn.getClient(context, googleOptions) }
+
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var register by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
     val googleLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -76,11 +82,6 @@ private fun ChildAuthScreen(onSignedIn: () -> Unit) {
             }
         }
     }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var register by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
     Surface(Modifier.fillMaxSize(), color = Ink) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("PRO GUARD™", color = Cyan, fontWeight = FontWeight.Black, fontSize = 27.sp, letterSpacing = 2.sp)
