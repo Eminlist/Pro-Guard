@@ -7,7 +7,14 @@ plugins {
 android {
     namespace = "com.proguard.admin"
     compileSdk = 35
-    defaultConfig { applicationId = "com.proguard.admin"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "0.3.0" }
+    defaultConfig {
+        applicationId = "com.proguard.admin"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 3
+        versionName = "0.3.0"
+        manifestPlaceholders["MAPS_API_KEY"] = System.getenv("MAPS_API_KEY") ?: ""
+    }
     signingConfigs {
         getByName("debug") {
             val keystoreFile = rootProject.file("proguard-ci-signing.jks")
