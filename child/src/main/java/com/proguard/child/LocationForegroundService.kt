@@ -18,7 +18,6 @@ import com.google.android.gms.location.Priority
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Timestamp
 
 class LocationForegroundService : Service() {
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
