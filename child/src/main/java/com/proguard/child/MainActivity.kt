@@ -293,6 +293,11 @@ private fun ChildPanel(uid: String, email: String, signOut: () -> Unit) {
             db.collection("devices").document(uid)
                 .update("sharingLocation", v, "lastSeen", Timestamp.now())
                 .addOnFailureListener { msg = it.localizedMessage ?: "Yadda saxlanmadı." }
+            if (!v) {
+                ctx.stopService(Intent(ctx, LocationForegroundService::class.java))
+                locationRunning = false
+                msg = "Məkan paylaşımı və icazə söndürüldü."
+            }
         }
         if (linked) {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
