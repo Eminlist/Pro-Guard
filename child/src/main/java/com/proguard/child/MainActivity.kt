@@ -1,6 +1,9 @@
 package com.proguard.child
 
+import android.Manifest
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -184,6 +188,15 @@ private fun ChildPanel(uid: String, email: String, signOut: () -> Unit) {
     var linked by remember { mutableStateOf(false) }
     var loc by remember { mutableStateOf(false) }
     var media by remember { mutableStateOf(false) }
+    var locationRunning by remember { mutableStateOf(false) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (ok && loc) {
+            ContextCompat.startForegroundService(ctx, Intent(ctx, LocationForegroundService::class.java))
+            locationRunning = true
+            msg = "Məkan paylaşımı başladıldı; daimi Android bildirişi görünəcək."
+        } else { msg = "Məkan icazəsi verilmədi." }
+    }
 
     DisposableEffect(uid) {
         val reg = db.collection("devices").document(uid).addSnapshotListener { s, e ->
@@ -280,6 +293,29 @@ private fun ChildPanel(uid: String, email: String, signOut: () -> Unit) {
             db.collection("devices").document(uid)
                 .update("sharingLocation", v, "lastSeen", Timestamp.now())
                 .addOnFailureListener { msg = it.localizedMessage ?: "Yadda saxlanmadı." }
+        }
+        if (linked) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("CANLI MƏKAN PAYLAŞIMI", color = Cyan, fontWeight = FontWeight.Bold)
+                    Text("Yalnız bu ekrandan başladılır. Android bildirişi daim görünəcək.", color = Muted, fontSize = 11.sp)
+                    Button(enabled = loc, onClick = {
+                        val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        val coarse = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (fine || coarse) {
+                            ContextCompat.startForegroundService(ctx, Intent(ctx, LocationForegroundService::class.java))
+                            locationRunning = true
+                            msg = "Məkan paylaşımı başladıldı."
+                        } else { locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Məkan paylaşımını başlat") }
+                    OutlinedButton(onClick = {
+                        ctx.stopService(Intent(ctx, LocationForegroundService::class.java))
+                        locationRunning = false
+                        msg = "Məkan paylaşımı dayandırıldı."
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Məkan paylaşımını dayandır") }
+                    Text(if (locationRunning) "Paylaşım başladılıb." else "Paylaşım başladılmayıb.", color = Muted, fontSize = 11.sp)
+                }
+            }
         }
         Consent("Seçilmiş media",
             "Yalnız istifadəçinin Android fayl seçicisində seçdiyi fayllar nəzərdə tutulur.",
