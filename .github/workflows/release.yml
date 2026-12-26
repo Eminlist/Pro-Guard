@@ -57,14 +57,14 @@ jobs:
       - name: Publish ProGuard™ GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.2
-          name: ProGuard™ 0.3.2
+          tag_name: v0.3.3
+          name: ProGuard™ 0.3.3
           body: |
-            # ProGuard™ 0.3.2
+            # ProGuard™ 0.3.3
 
             Includes Admin and Child APKs, Firebase sign-in, single-use device pairing, Firestore consent-setting sync, battery status, and custom launcher icons.
 
-            Adds explicit, visible GPS sharing from the Child device using an Android foreground service notification, with latest coordinates and a map link in the Admin dashboard. GPS sharing must be enabled on the Child device and location permission granted. Publish the repository's Firestore rules in Firebase Console before pairing devices.
+            Includes explicit, visible GPS sharing from the Child device using an Android foreground service notification, latest coordinates and timestamp in the Admin dashboard, and a map link. GPS sharing must be enabled on the Child device and Android location permission granted. The Firestore rules in the repository must be published in Firebase Console.
 
             Screen-time statistics, push notifications, media upload, and audio/video features are not included in this release.
           draft: false
