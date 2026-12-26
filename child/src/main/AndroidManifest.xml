@@ -1,8 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Pro Guard Child" android:allowBackup="false">
+    <application
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:label="Pro Guard Child"
+        android:icon="@drawable/pro_guard_icon"
+        android:roundIcon="@drawable/pro_guard_icon"
+        android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
         </activity>
     </application>
 </manifest>
