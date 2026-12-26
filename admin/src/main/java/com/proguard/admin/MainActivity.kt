@@ -1,6 +1,8 @@
 package com.proguard.admin
 import android.app.Activity
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,15 +51,27 @@ class MainActivity : ComponentActivity() {
  val auth= remember { FirebaseAuth.getInstance() }; val ctx= LocalContext.current
  val client= remember { GoogleSignIn.getClient(ctx, GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).requestIdToken(ctx.getString(R.string.default_web_client_id)).requestEmail().build()) }
  var email by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }; var create by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf("") }
+ val mainHandler = remember { Handler(Looper.getMainLooper()) }
+ var timedOut by remember { mutableStateOf(false) }
+ fun startTimeout() {
+  timedOut = false
+  mainHandler.removeCallbacksAndMessages(null)
+  mainHandler.postDelayed({ if (busy) { timedOut = true; busy = false; msg = "Firebase 25 saniyə ərzində cavab vermədi. Firebase Console-da Authentication və layihə bağlantısını yoxla; yenidən cəhd edə bilərsən." } }, 25000)
+ }
+ fun finishAuth(success: Boolean, error: String?) {
+  mainHandler.removeCallbacksAndMessages(null)
+  busy = false
+  if (success) done() else msg = error ?: "Əməliyyat tamamlanmadı. Bir daha yoxla."
+ }
  val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if(r.resultCode==Activity.RESULT_OK) try {
-  val a=GoogleSignIn.getSignedInAccountFromIntent(r.data).getResult(com.google.android.gms.common.api.ApiException::class.java); busy=true
-  auth.signInWithCredential(GoogleAuthProvider.getCredential(a.idToken,null)).addOnCompleteListener { busy=false; if(it.isSuccessful) done() else msg=it.exception?.localizedMessage ?: "Google girişi alınmadı." }
- } catch(e:Exception){busy=false;msg=e.localizedMessage ?: "Google girişi alınmadı."} }
+  val a=GoogleSignIn.getSignedInAccountFromIntent(r.data).getResult(com.google.android.gms.common.api.ApiException::class.java); busy=true; startTimeout()
+  auth.signInWithCredential(GoogleAuthProvider.getCredential(a.idToken,null)).addOnCompleteListener { finishAuth(it.isSuccessful,it.exception?.localizedMessage ?: "Google girişi alınmadı.") }
+ } catch(e:Exception){mainHandler.removeCallbacksAndMessages(null);busy=false;msg=e.localizedMessage ?: "Google girişi alınmadı."} }
  Surface(Modifier.fillMaxSize(),color=Ink) { Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
   Brand(); Text("VALİDEYN HESABI",color=Muted,fontSize=11.sp,letterSpacing=2.sp); Spacer(Modifier.height(24.dp))
   OutlinedTextField(email,{email=it},label={Text("E-poçt")},singleLine=true,modifier=Modifier.fillMaxWidth())
   OutlinedTextField(pass,{pass=it},label={Text("Şifrə")},visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
-  Button(enabled=!busy,onClick={ if(email.isBlank()||pass.length<6) msg="E-poçt və ən azı 6 simvolluq şifrə daxil et." else {busy=true; val t=if(create) auth.createUserWithEmailAndPassword(email.trim(),pass) else auth.signInWithEmailAndPassword(email.trim(),pass); t.addOnCompleteListener { busy=false;if(it.isSuccessful)done() else msg=it.exception?.localizedMessage ?: "Giriş alınmadı." } } },modifier=Modifier.fillMaxWidth()){Text(if(create)"Hesab yarat" else "Daxil ol")}
+  Button(enabled=!busy,onClick={ if(email.isBlank()||pass.length<6) msg="E-poçt və ən azı 6 simvolluq şifrə daxil et." else {busy=true; msg="Firebase ilə əlaqə yaradılır..."; startTimeout(); val t=if(create) auth.createUserWithEmailAndPassword(email.trim(),pass) else auth.signInWithEmailAndPassword(email.trim(),pass); t.addOnCompleteListener { finishAuth(it.isSuccessful,it.exception?.localizedMessage ?: if(create) "Hesab yaratmaq alınmadı." else "Giriş alınmadı.") } } },modifier=Modifier.fillMaxWidth()){Text(if(create)"Hesab yarat" else "Daxil ol")}
   OutlinedButton(enabled=!busy,onClick={launcher.launch(client.signInIntent)},modifier=Modifier.fillMaxWidth()){Text("Google ilə daxil ol")}
   TextButton(onClick={create=!create}){Text(if(create)"Daxil ol" else "Yeni hesab yarat")}
   if(msg.isNotBlank()) Text(msg,color=Color(0xFFFF9B8F))
