@@ -1,0 +1,34 @@
+apply plugin: 'com.android.application'
+apply plugin: 'com.google.gms.google-services'
+android {
+    namespace 'com.proguard.child'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.proguard.child'
+        minSdk 26
+        targetSdk 34
+        versionCode 8
+        versionName '0.5.0'
+    }
+    signingConfigs {
+        release {
+            storeFile file('../proguard.keystore')
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: 'proguard123'
+            keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'proguard'
+            keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: 'proguard123'
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.release; minifyEnabled false }
+        debug { signingConfig signingConfigs.release }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'com.google.android.gms:play-services-auth:21.2.0'
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}
