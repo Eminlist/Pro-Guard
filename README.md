@@ -2,8 +2,8 @@
 Privacy-first Android parent/child device-linking app.
 
 ## Android apps
-- Admin: `com.proguard.admin`
-- Child: `com.proguard.child`
+- Admin: 
+- Child: 
 - Both keep their application IDs and use the same private signing keystore so future signed updates can install over the existing app. Increment `versionCode` for every update.
 
 ## Implemented in 0.3.0
@@ -24,25 +24,21 @@ The pairing flow will not work until the Firestore rules in `firestore.rules` ha
 
 ## GitHub Actions secrets
 Firebase:
-- `ADMIN_GOOGLE_SERVICES_JSON_B64`
-- `CHILD_GOOGLE_SERVICES_JSON_B64`
+- `ADMIN_GOOGLE`
+- `CHILD_GOOGLE`
 
 Signing (same keystore must be retained permanently):
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
+- `ANDROID_`
+- `ANDROID_`
+- `ANDROID_`
+- `ANDROID_`
 
-Never commit `google-services.json`, the JKS keystore, or passwords to the repository.
+Never commit `googl.json`, the JKS keystore, or passwords to the repository.
 
 ## Build
 ```bash
-gradle :admin:assembleDebug :child:assembleDebug
+gradle :admin:ass :child:ass
 ```
-
-APK outputs:
-- `admin/build/outputs/apk/debug/admin-debug.apk`
-- `child/build/outputs/apk/debug/child-debug.apk`
 
 ## Not yet implemented
 Real GPS collection, background location service, Android usage-access statistics, FCM notifications, and user-picked media upload are not implemented in this milestone. The current location/media controls store consent preferences only; they do not collect or transmit location or media. Camera/microphone access is not included and will not run covertly.
