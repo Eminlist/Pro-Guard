@@ -286,8 +286,8 @@ private fun ChildPanel(uid: String, email: String, signOut: () -> Unit) {
             }
         }
         Text("MƏLUMAT PAYLAŞIMI", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-        Consent("Konum paylaşımı",
-            "Bu seçim yalnız razılığını bildirir; GPS paylaşımı növbəti mərhələdə ayrıca Android icazəsi ilə aktivləşdiriləcək.",
+        Consent("Məkan paylaşımı",
+            "Məkan yalnız aşağıdakı düymə ilə paylaşılır. Android-də daimi bildiriş görünür; bu seçimi söndürəndə xidmət dayanır.",
             loc, linked) { v ->
             loc = v
             db.collection("devices").document(uid)
