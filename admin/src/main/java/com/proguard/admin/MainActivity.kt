@@ -1,6 +1,8 @@
 package com.proguard.admin
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -203,7 +205,10 @@ private data class Device(
     val location: Boolean,
     val media: Boolean,
     val battery: Int,
-    val lastSeen: Long
+    val lastSeen: Long,
+    val latitude: Double?,
+    val longitude: Double?,
+    val locationUpdatedAt: Long
 )
 
 private fun statusText(d: Device): String {
@@ -215,6 +220,7 @@ private fun statusText(d: Device): String {
 @Composable
 private fun Dashboard(uid: String, email: String, signOut: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
+    val ctx = LocalContext.current
     val devices = remember { mutableStateListOf<Device>() }
     var code by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
@@ -236,7 +242,10 @@ private fun Dashboard(uid: String, email: String, signOut: () -> Unit) {
                                 location = d.getBoolean("sharingLocation") ?: false,
                                 media = d.getBoolean("sharingMedia") ?: false,
                                 battery = (d.getLong("battery") ?: -1L).toInt(),
-                                lastSeen = d.getTimestamp("lastSeen")?.toDate()?.time ?: 0L
+                                lastSeen = d.getTimestamp("lastSeen")?.toDate()?.time ?: 0L,
+                                latitude = d.getDouble("latitude"),
+                                longitude = d.getDouble("longitude"),
+                                locationUpdatedAt = d.getTimestamp("locationUpdatedAt")?.toDate()?.time ?: 0L
                             )
                         )
                     }
@@ -317,8 +326,15 @@ private fun Dashboard(uid: String, email: String, signOut: () -> Unit) {
                     Text(d.model, color = Muted, fontSize = 12.sp)
                     val bat = if (d.battery in 0..100) "${d.battery}%" else "—"
                     Text("Batareya: $bat  •  ${statusText(d)}", color = Cyan, fontSize = 13.sp)
-                    Text("Konum: ${if (d.location) "Açıq" else "Bağlı"}  •  Media: ${if (d.media) "Açıq" else "Bağlı"}",
-                        color = Muted, fontSize = 12.sp)
+                    Text("Konum paylaşımı: ${if (d.location) "İcazə verilib" else "Bağlı"}  •  Media: ${if (d.media) "Açıq" else "Bağlı"}", color = Muted, fontSize = 12.sp)
+                    if (d.latitude != null && d.longitude != null) {
+                        Text("Son mövqe: ${"%.5f".format(d.latitude)}, ${"%.5f".format(d.longitude)}", color = Color.White, fontSize = 12.sp)
+                        Text("Yenilənmə: ${if (d.locationUpdatedAt > 0) java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(d.locationUpdatedAt)) else "—"}", color = Muted, fontSize = 11.sp)
+                        OutlinedButton(onClick = {
+                            val uri = Uri.parse("geo:${d.latitude},${d.longitude}?q=${d.latitude},${d.longitude}(Pro Guard Child)")
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Xəritədə aç") }
+                    } else { Text("Məkan məlumatı hələ gəlməyib.", color = Muted, fontSize = 11.sp) }
                 }
             }
         }
