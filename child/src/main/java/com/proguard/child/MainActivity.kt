@@ -1,8 +1,11 @@
 package com.proguard.child
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,7 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 
 private val Ink = Color(0xFF08131C)
 private val Panel = Color(0xFF122431)
@@ -40,6 +47,35 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ChildAuthScreen(onSignedIn: () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
+    val context = LocalContext.current
+    val googleOptions = remember {
+        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(context.getString(R.string.default_web_client_id))
+            .requestEmail()
+            .build()
+    }
+    val googleClient = remember { GoogleSignIn.getClient(context, googleOptions) }
+    val googleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            try {
+                val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                    .getResult(com.google.android.gms.common.api.ApiException::class.java)
+                val credential = GoogleAuthProvider.getCredential(account.idToken, null)
+                busy = true
+                message = ""
+                auth.signInWithCredential(credential).addOnCompleteListener { task ->
+                    busy = false
+                    if (task.isSuccessful) onSignedIn()
+                    else message = task.exception?.localizedMessage ?: "Google girişi alınmadı."
+                }
+            } catch (error: Exception) {
+                busy = false
+                message = error.localizedMessage ?: "Google hesabı seçilmədi."
+            }
+        }
+    }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }
@@ -70,6 +106,11 @@ private fun ChildAuthScreen(onSignedIn: () -> Unit) {
             }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (busy) "Gözləyin..." else if (register) "Hesab yarat" else "Daxil ol")
             }
+            OutlinedButton(
+                onClick = { googleLauncher.launch(googleClient.signInIntent) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Google ilə daxil ol") }
             TextButton(onClick = { register = !register; message = "" }) {
                 Text(if (register) "Artıq hesabın var? Daxil ol" else "Yeni hesab yarat")
             }
