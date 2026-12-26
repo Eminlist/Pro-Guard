@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /pairingCodes/{code} {
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.used == false
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && code.matches('[A-Z0-9]{8}');
+      allow get: if request.auth != null
+        && resource.data.used == false
+        && resource.data.expiresAt > request.time;
+      allow list: if false;
+      allow update: if request.auth != null
+        && resource.data.used == false
+        && request.resource.data.used == true
+        && request.resource.data.childUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.expiresAt == resource.data.expiresAt;
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /devices/{deviceId} {
+      allow create: if request.auth != null
+        && request.resource.data.childUid == request.auth.uid
+        && request.resource.data.pairingCode is string
+        && getAfter(/databases/$(database)/documents/pairingCodes/$(request.resource.data.pairingCode)).data.used == true
+        && getAfter(/databases/$(database)/documents/pairingCodes/$(request.resource.data.pairingCode)).data.childUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/pairingCodes/$(request.resource.data.pairingCode)).data.ownerUid == request.resource.data.ownerUid;
+      allow read: if request.auth != null
+        && (resource.data.ownerUid == request.auth.uid || resource.data.childUid == request.auth.uid);
+      allow update: if request.auth != null
+        && resource.data.childUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.childUid == resource.data.childUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharingLocation', 'sharingMedia', 'lastSeen', 'online']);
+      allow delete: if false;
+    }
+  }
+}
