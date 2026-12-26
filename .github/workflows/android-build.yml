@@ -25,27 +25,31 @@ jobs:
           ADMIN_JSON: ${{ secrets.ADMIN_GOOGLE_SERVICES_JSON_B64 }}
           CHILD_JSON: ${{ secrets.CHILD_GOOGLE_SERVICES_JSON_B64 }}
         run: |
-          if [ -z "$ADMIN_JSON" ] || [ -z "$CHILD_JSON" ]; then
-            echo "Missing Firebase JSON secrets. See FIREBASE_SETUP.md"
-            exit 1
-          fi
+          set -euo pipefail
+          test -n "$ADMIN_JSON" || { echo "Missing ADMIN_GOOGLE_SERVICES_JSON_B64"; exit 1; }
+          test -n "$CHILD_JSON" || { echo "Missing CHILD_GOOGLE_SERVICES_JSON_B64"; exit 1; }
           echo "$ADMIN_JSON" | base64 --decode > admin/google-services.json
           echo "$CHILD_JSON" | base64 --decode > child/google-services.json
       - name: Configure stable Android signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "Missing ANDROID_KEYSTORE_BASE64 secret."
-            exit 1
-          fi
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" || { echo "Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD"; exit 1; }
           echo "$KEYSTORE_B64" | base64 --decode > proguard-ci-signing.jks
+          keytool -list -keystore proguard-ci-signing.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
       - name: Build Admin and Child APKs
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle :admin:assembleDebug :child:assembleDebug
+        run: gradle --no-daemon :admin:assembleDebug :child:assembleDebug
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
