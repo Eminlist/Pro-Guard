@@ -20,6 +20,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Configure Firebase app files
+        env:
+          ADMIN_JSON: ${{ secrets.ADMIN_GOOGLE_SERVICES_JSON_B64 }}
+          CHILD_JSON: ${{ secrets.CHILD_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -z "$ADMIN_JSON" ] || [ -z "$CHILD_JSON" ]; then
+            echo "Missing Firebase JSON secrets. See FIREBASE_SETUP.md"
+            exit 1
+          fi
+          echo "$ADMIN_JSON" | base64 --decode > admin/google-services.json
+          echo "$CHILD_JSON" | base64 --decode > child/google-services.json
       - name: Build Admin and Child APKs
         run: gradle :admin:assembleDebug :child:assembleDebug
       - name: Upload APKs
