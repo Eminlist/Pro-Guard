@@ -14,8 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
 
 private val Ink = Color(0xFF08131C)
 private val Panel = Color(0xFF122431)
@@ -24,12 +26,70 @@ private val Cyan = Color(0xFF35D5E5)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Ink, surface = Panel)) { AdminHome() } }
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Ink, surface = Panel)) {
+                var user by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser) }
+                if (user == null) AdminAuthScreen(onSignedIn = { user = FirebaseAuth.getInstance().currentUser })
+                else AdminHome(email = user?.email.orEmpty(), onSignOut = {
+                    FirebaseAuth.getInstance().signOut()
+                    user = null
+                })
+            }
+        }
     }
 }
 
 @Composable
-private fun AdminHome() {
+private fun AdminAuthScreen(onSignedIn: () -> Unit) {
+    val auth = remember { FirebaseAuth.getInstance() }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var register by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    Surface(Modifier.fillMaxSize(), color = Ink) {
+        Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("PRO GUARD™", color = Cyan, fontWeight = FontWeight.Black, fontSize = 27.sp, letterSpacing = 2.sp)
+            Text("VALİDEYN HESABI", color = Color.LightGray, fontSize = 11.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(28.dp))
+            OutlinedTextField(email, { email = it }, label = { Text("E-poçt") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(password, { password = it }, label = { Text("Şifrə") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    if (email.isBlank() || password.length < 6) {
+                        message = "E-poçtu daxil et və ən azı 6 simvolluq şifrə seç."
+                    } else {
+                        busy = true
+                        message = ""
+                        val task = if (register) auth.createUserWithEmailAndPassword(email.trim(), password)
+                                   else auth.signInWithEmailAndPassword(email.trim(), password)
+                        task.addOnCompleteListener { result ->
+                            busy = false
+                            if (result.isSuccessful) onSignedIn()
+                            else message = result.exception?.localizedMessage ?: "Giriş alınmadı. Firebase Authentication ayarlarını yoxla."
+                        }
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Gözləyin..." else if (register) "Hesab yarat" else "Daxil ol") }
+            TextButton(onClick = { register = !register; message = "" }) {
+                Text(if (register) "Artıq hesabın var? Daxil ol" else "Yeni hesab yarat")
+            }
+            if (message.isNotBlank()) Text(message, color = Color(0xFFFF9B8F), fontSize = 13.sp)
+            Text("Hesab məlumatların Firebase Authentication vasitəsilə qorunur.", color = Color.Gray, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun AdminHome(email: String, onSignOut: () -> Unit) {
     var selected by remember { mutableStateOf("Cihazlar") }
     val tabs = listOf("Cihazlar", "Konum", "Statistika", "Bildirişlər")
     Surface(Modifier.fillMaxSize(), color = Ink) {
@@ -40,9 +100,11 @@ private fun AdminHome() {
                         Text("PG", color = Ink, fontWeight = FontWeight.Black, fontSize = 20.sp)
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column { Text("PRO GUARD™", fontWeight = FontWeight.Black, letterSpacing = 2.sp, fontSize = 20.sp); Text("PARENT DASHBOARD", color = Cyan, fontSize = 10.sp, letterSpacing = 2.sp) }
+                    Column(Modifier.weight(1f)) { Text("PRO GUARD™", fontWeight = FontWeight.Black, letterSpacing = 2.sp, fontSize = 20.sp); Text("PARENT DASHBOARD", color = Cyan, fontSize = 10.sp, letterSpacing = 2.sp) }
+                    TextButton(onClick = onSignOut) { Text("Çıxış") }
                 }
             }
+            item { Text(email, color = Color.Gray, fontSize = 12.sp) }
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(18.dp)) {
@@ -50,28 +112,24 @@ private fun AdminHome() {
                         Spacer(Modifier.height(8.dp))
                         Text("Xoş gəlmisiniz", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                         Text("Uşağın cihazını qoşaraq məlumatları burada izləyə bilərsiniz.", color = Color.LightGray)
-                        Spacer(Modifier.height(14.dp))
-                        Button(onClick = { selected = "Cihazlar" }) { Text("Cihaz əlavə et") }
                     }
                 }
             }
             item { Text("İDARƏETMƏ", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tabs.forEach { tab ->
-                        FilterChip(selected = selected == tab, onClick = { selected = tab }, label = { Text(tab) })
-                    }
+                    tabs.forEach { tab -> FilterChip(selected = selected == tab, onClick = { selected = tab }, label = { Text(tab) }) }
                 }
             }
             item {
                 when (selected) {
-                    "Konum" -> InfoCard("Canlı konum", "Konum yalnız Child cihazında paylaşım aktivləşdirildikdən sonra görünəcək.")
-                    "Statistika" -> InfoCard("Ekran vaxtı", "Tətbiq istifadəsi statistikası cihaz sahibinin icazəsi və Android Usage Access ayarı ilə əldə ediləcək.")
-                    "Bildirişlər" -> InfoCard("Bildiriş mərkəzi", "Qoşulmuş cihazlardan gələn razılıqlı paylaşım və təhlükəsizlik bildirişləri burada görünəcək.")
-                    else -> InfoCard("Hələ cihaz qoşulmayıb", "Child tətbiqində göstərilən qoşulma kodunu daxil edərək cihazı təhlükəsiz əlaqələndirin.")
+                    "Konum" -> InfoCard("Canlı konum", "Konum yalnız Child cihazında paylaşım açıldıqdan və lazımi icazə verildikdən sonra göstəriləcək.")
+                    "Statistika" -> InfoCard("Ekran vaxtı", "Tətbiq istifadəsi Android Usage Access icazəsi ilə, cihazda görünən şəkildə toplanacaq.")
+                    "Bildirişlər" -> InfoCard("Bildiriş mərkəzi", "Qoşulmuş cihazlardan razılıqla göndərilən bildirişlər burada görünəcək.")
+                    else -> InfoCard("Hələ cihaz qoşulmayıb", "Növbəti mərhələdə Child cihazını təhlükəsiz qoşmaq üçün birdəfəlik kod əlavə ediləcək.")
                 }
             }
-            item { Text("Məxfilik əsasdır. Bütün paylaşım seçimləri Child cihazında görünür və dayandırıla bilər.", color = Color.Gray, fontSize = 12.sp) }
+            item { Text("Məxfilik əsasdır. Paylaşım seçimləri Child cihazında görünür və dayandırıla bilər.", color = Color.Gray, fontSize = 12.sp) }
         }
     }
 }
