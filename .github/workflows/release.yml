@@ -1,4 +1,7 @@
 name: ProGuard™ Release
+concurrency:
+  group: proguard-release
+  cancel-in-progress: true
 on:
   push:
     branches: [ "main" ]
@@ -54,10 +57,10 @@ jobs:
       - name: Publish ProGuard™ GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.0
-          name: ProGuard™ 0.3.0
+          tag_name: v0.3.1
+          name: ProGuard™ 0.3.1
           body: |
-            # ProGuard™ 0.3.0
+            # ProGuard™ 0.3.1
 
             Includes Admin and Child APKs, Firebase sign-in, single-use device pairing, Firestore consent-setting sync, battery status, and custom launcher icons.
 
