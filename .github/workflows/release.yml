@@ -4,6 +4,12 @@ concurrency:
   cancel-in-progress: true
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release versiyası (məs. 0.4.0) — boş buraxsanız 0.4.0 götürülür"
+        required: false
+        default: "0.4.0"
+        type: string
 permissions:
   contents: write
 jobs:
@@ -52,23 +58,42 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: gradle --no-daemon :admin:assembleDebug :child:assembleDebug
+      - name: Prepare renamed release APKs
+        run: |
+          set -euo pipefail
+          mkdir -p release-apks
+          cp admin/build/outputs/apk/debug/admin-debug.apk "release-apks/ProGuard-Admin.apk"
+          cp child/build/outputs/apk/debug/child-debug.apk "release-apks/ProGuard-Child.apk"
+          ls -lh release-apks
       - name: Publish ProGuard™ GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.3
-          name: ProGuard™ 0.3.3
+          tag_name: v${{ inputs.version }}
+          name: ProGuard™ ${{ inputs.version }}
           body: |
-            # ProGuard™ 0.3.3
+            # ProGuard™ ${{ inputs.version }}
 
-            Includes Admin and Child APKs, Firebase sign-in, single-use device pairing, Firestore consent-setting sync, battery status, and custom launcher icons.
+            Şəffaf ailə təhlükəsizliyi: valideyn (Admin) və uşaq (Child) Android tətbiqləri.
 
-            Includes explicit, visible GPS sharing from the Child device using an Android foreground service notification, latest coordinates and timestamp in the Admin dashboard, and a map link. GPS sharing must be enabled on the Child device and Android location permission granted. The Firestore rules in the repository must be published in Firebase Console.
+            ## Yeniliklər
+            - Admin-də canlı OSM xəritəsi: cihaz mövqeyi, dəqiqlik dairəsi, hərəkət istiqaməti
+            - Təhlükəsiz zonalar (Ev/Bağça): xəritədə uzun basaraq zona yarat, giriş/çıxış xəbərdarlıqları
+            - Bugünkü ekran vaxtı statistikası (Child-da istifadə icazəsi ilə)
+            - Tətbiq bloklama əmrləri (Device Owner/Profile Owner rejimində real gizlətmə)
+            - SOS düyməsi (Child), cihazı zənglə tapma, məkanı yeniləmə əmri
+            - Batareya, şarj, internet növü məlumatı; cihaz yenidən başladıqda xidmət bərpası
+            - Firebase Auth (e-poçt + Google), 8 simvolluq birdəfəlik qoşulma kodu, Firestore razılıq sinxronu
 
-            Screen-time statistics, push notifications, media upload, and audio/video features are not included in this release.
+            ## Vacib
+            - Firestore qaydalarını repo-dakı `firestore.rules` ilə yeniləyin (Firebase Console → Firestore → Rules).
+            - Child-da məkan icazəsini, fon məkanını, istifadə statistikasını və bildiriş icazəsini açın.
+            - Tətbiq bloklama yalnız Device Owner / Profile Owner qurulduqda işləyir (adi rejimdə Android buna icazə vermir).
+
+            APK-lar stabil imza açarı ilə imzalanıb — gələcək yeniləmələr üstündən quraşdırıla bilər.
           draft: false
           prerelease: true
           make_latest: true
           overwrite_files: true
           files: |
-            admin/build/outputs/apk/debug/admin-debug.apk
-            child/build/outputs/apk/debug/child-debug.apk
+            release-apks/ProGuard-Admin.apk
+            release-apks/ProGuard-Child.apk

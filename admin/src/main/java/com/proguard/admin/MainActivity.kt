@@ -50,6 +50,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -208,13 +211,52 @@ private data class Device(
     val lastSeen: Long,
     val latitude: Double?,
     val longitude: Double?,
-    val locationUpdatedAt: Long
+    val locationUpdatedAt: Long,
+    val accuracy: Float = 0f,
+    val network: String = "",
+    val charging: Boolean = false,
+    val zones: List<MapView.Zone> = emptyList(),
+    val usage: List<Map<String, Any>> = emptyList(),
+    val usageUpdatedAt: Long = 0L,
+    val blockedApps: Set<String> = emptySet()
 )
 
 private fun statusText(d: Device): String {
     if (d.lastSeen == 0L) return "Hələ məlumat yoxdur"
     val diff = System.currentTimeMillis() - d.lastSeen
     return if (diff < 5 * 60_000L) "Onlayn" else "Son əlaqə: ${diff / 60_000L} dəq əvvəl"
+}
+
+
+private fun parseZones(raw: Any?): List<MapView.Zone> {
+    val out = mutableListOf<MapView.Zone>()
+    val list = raw as? List<*> ?: return out
+    for (item in list) {
+        val m = item as? Map<*, *> ?: continue
+        val id = m["id"] as? String ?: continue
+        val name = m["name"] as? String ?: "Zona"
+        val lat = (m["lat"] as? Number)?.toDouble() ?: continue
+        val lng = (m["lng"] as? Number)?.toDouble() ?: continue
+        val radius = (m["radiusM"] as? Number)?.toDouble() ?: (m["radius_m"] as? Number)?.toDouble() ?: 150.0
+        out.add(MapView.Zone(id, name, lat, lng, radius))
+    }
+    return out
+}
+private fun parseUsage(raw: Any?): List<Map<String, Any>> {
+    val out = mutableListOf<Map<String, Any>>()
+    val list = raw as? List<*> ?: return out
+    for (item in list) {
+        val m = item as? Map<*, *> ?: continue
+        val pkg = m["package"] as? String ?: continue
+        val name = m["appName"] as? String ?: pkg
+        val ms = (m["foregroundMs"] as? Number)?.toLong() ?: 0L
+        out.add(mapOf<String, Any>("package" to pkg, "appName" to name, "foregroundMs" to ms))
+    }
+    return out.sortedByDescending { it["foregroundMs"] as Long }
+}
+private fun fmtDuration(ms: Long): String {
+    val sec = ms / 1000; val h = sec / 3600; val m = (sec % 3600) / 60
+    return if (h > 0) "$h saat $m dəq." else "$m dəq."
 }
 
 @Composable
@@ -225,6 +267,11 @@ private fun Dashboard(uid: String, email: String, signOut: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var zonePickLat by remember { mutableStateOf<Double?>(null) }
+    var zonePickLng by remember { mutableStateOf<Double?>(null) }
+    var zonePickDevice by remember { mutableStateOf("") }
+    var zoneName by remember { mutableStateOf("") }
+    var zoneRadius by remember { mutableStateOf("150") }
 
     DisposableEffect(uid) {
         val reg = db.collection("devices").whereEqualTo("ownerUid", uid)
@@ -245,7 +292,14 @@ private fun Dashboard(uid: String, email: String, signOut: () -> Unit) {
                                 lastSeen = d.getTimestamp("lastSeen")?.toDate()?.time ?: 0L,
                                 latitude = d.getDouble("latitude"),
                                 longitude = d.getDouble("longitude"),
-                                locationUpdatedAt = d.getTimestamp("locationUpdatedAt")?.toDate()?.time ?: 0L
+                                locationUpdatedAt = d.getTimestamp("locationUpdatedAt")?.toDate()?.time ?: 0L,
+                                accuracy = (d.getDouble("accuracyMeters") ?: 0.0).toFloat(),
+                                network = d.getString("network") ?: "",
+                                charging = d.getBoolean("charging") ?: false,
+                                zones = parseZones(d.get("zones")),
+                                usage = parseUsage(d.get("usage")),
+                                usageUpdatedAt = d.getTimestamp("usageUpdatedAt")?.toDate()?.time ?: 0L,
+                                blockedApps = (d.get("blockedApps") as? List<*>)?.mapNotNull { it as? String }?.toSet() ?: emptySet()
                             )
                         )
                     }
@@ -327,16 +381,88 @@ private fun Dashboard(uid: String, email: String, signOut: () -> Unit) {
                     val bat = if (d.battery in 0..100) "${d.battery}%" else "—"
                     Text("Batareya: $bat  •  ${statusText(d)}", color = Cyan, fontSize = 13.sp)
                     Text("Məkan paylaşımı: ${if (d.location) "İcazə verilib" else "Bağlı"}  •  Media: ${if (d.media) "Açıq" else "Bağlı"}", color = Muted, fontSize = 12.sp)
+                    if (d.network.isNotBlank()) Text("İnternet: ${d.network}" + if (d.charging) " • şarjda" else "", color = Muted, fontSize = 12.sp)
                     if (d.latitude != null && d.longitude != null) {
-                        Text("Son mövqe: ${"%.5f".format(d.latitude)}, ${"%.5f".format(d.longitude)}", color = Color.White, fontSize = 12.sp)
+                        Text("Son mövqe: ${"%.5f".format(d.latitude)}, ${"%.5f".format(d.longitude)} • ±${d.accuracy.toInt()} m", color = Color.White, fontSize = 12.sp)
                         Text("Yenilənmə: ${if (d.locationUpdatedAt > 0) java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(d.locationUpdatedAt)) else "—"}", color = Muted, fontSize = 11.sp)
+                        Box(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF0A0F1A), RoundedCornerShape(14.dp))) {
+                            AndroidView(factory = { c ->
+                                MapView(c).apply {
+                                    deviceLat = d.latitude; deviceLng = d.longitude; deviceAccuracy = d.accuracy
+                                    centerLat = d.latitude; centerLng = d.longitude; zones = d.zones
+                                    onLongPress = { la, lo -> zonePickDevice = d.id; zonePickLat = la; zonePickLng = lo; zoneName = "" }
+                                }
+                            }, update = { mv ->
+                                mv.deviceLat = d.latitude; mv.deviceLng = d.longitude; mv.deviceAccuracy = d.accuracy; mv.zones = d.zones
+                                mv.invalidate()
+                            }, modifier = Modifier.fillMaxSize())
+                        }
+                        Text("Xəritədə yeri uzun bas = yeni zona. Zonalar: ${if (d.zones.isEmpty()) "yoxdur" else d.zones.joinToString(", ") { it.name + " (" + it.radiusM.toInt() + "m)" }}", color = Muted, fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                val uri = Uri.parse("geo:${d.latitude},${d.longitude}?q=${d.latitude},${d.longitude}(Pro Guard Child)")
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            }, modifier = Modifier.weight(1f)) { Text("Xəritədə aç") }
+                            OutlinedButton(onClick = {
+                                db.collection("devices").document(d.id).collection("commands").add(mapOf("command" to "locate", "done" to false, "ts" to Timestamp.now()))
+                            }, modifier = Modifier.weight(1f)) { Text("Məkanı yenilə") }
+                            OutlinedButton(onClick = {
+                                db.collection("devices").document(d.id).collection("commands").add(mapOf("command" to "ring", "done" to false, "ts" to Timestamp.now()))
+                            }, modifier = Modifier.weight(1f)) { Text("Zəng et") }
+                        }
                         OutlinedButton(onClick = {
-                            val uri = Uri.parse("geo:${d.latitude},${d.longitude}?q=${d.latitude},${d.longitude}(Pro Guard Child)")
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Xəritədə aç") }
+                            zonePickDevice = d.id; zonePickLat = d.latitude; zonePickLng = d.longitude; zoneName = ""
+                        }, modifier = Modifier.fillMaxWidth()) { Text("＋ Bu məkanla zona yarat (Ev/Bağça)") }
                     } else { Text("Məkan məlumatı hələ gəlməyib.", color = Muted, fontSize = 11.sp) }
+                    if (d.usage.isNotEmpty()) {
+                        val totalMs = d.usage.sumOf { (it["foregroundMs"] as? Long) ?: 0L }
+                        Text("BU GÜN EKRAN VAXTI: ${fmtDuration(totalMs)}", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        d.usage.take(12).forEach { u ->
+                            val pkg = u["package"] as String; val nm = u["appName"] as String; val ms = u["foregroundMs"] as Long
+                            val blocked = d.blockedApps.contains(pkg)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("$nm — ${fmtDuration(ms)}" + if (blocked) " • ⛔" else "", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    val cmd = if (blocked) "unblock" else "block"
+                                    db.collection("devices").document(d.id).collection("commands").add(mapOf("command" to cmd, "payload" to pkg, "done" to false, "ts" to Timestamp.now()))
+                                    db.collection("devices").document(d.id).update("blockedApps", if (blocked) d.blockedApps - pkg else d.blockedApps + pkg)
+                                }) { Text(if (blocked) "Bloku aç" else "⛔ Blokla") }
+                            }
+                        }
+                    } else {
+                        Text("Statistika hələ gəlməyib (Child-da istifadə icazəsini aç).", color = Muted, fontSize = 11.sp)
+                    }
                 }
             }
         }
     }
+    if (zonePickLat != null && zonePickLng != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { zonePickLat = null; zonePickLng = null },
+            title = { Text("Yeni təhlükəsiz zona") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Məkan: ${"%.5f".format(zonePickLat)}, ${"%.5f".format(zonePickLng)}", fontSize = 12.sp)
+                    OutlinedTextField(zoneName, { zoneName = it }, label = { Text("Zona adı (Ev, Bağça, Həyət...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(zoneRadius, { zoneRadius = it.filter { c -> c.isDigit() } }, label = { Text("Radius (metr)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val devId = zonePickDevice
+                    val name = zoneName.ifBlank { "Zona" }
+                    val radius = (zoneRadius.toDoubleOrNull() ?: 150.0).coerceIn(30.0, 5000.0)
+                    val zone = mapOf("id" to "z" + System.currentTimeMillis(), "name" to name, "lat" to zonePickLat!!, "lng" to zonePickLng!!, "radiusM" to radius)
+                    val cur = devices.firstOrNull { it.id == devId }
+                    val all = (cur?.zones ?: emptyList()).map { mapOf<String, Any>("id" to it.id, "name" to it.name, "lat" to it.lat, "lng" to it.lng, "radiusM" to it.radiusM) } + zone
+                    db.collection("devices").document(devId).update("zones", all, "zoneState", emptyMap<String, Boolean>())
+                        .addOnSuccessListener { msg = "Zona yaradıldı: $name" }
+                        .addOnFailureListener { msg = it.localizedMessage ?: "Zona yadda saxlanmadı." }
+                    zonePickLat = null; zonePickLng = null
+                }) { Text("Yarat") }
+            },
+            dismissButton = { TextButton(onClick = { zonePickLat = null; zonePickLng = null }) { Text("Ləğv et") } }
+        )
+    }
+
 }

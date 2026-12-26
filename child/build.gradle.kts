@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.proguard.child"
     compileSdk = 35
-    defaultConfig { applicationId = "com.proguard.child"; minSdk = 26; targetSdk = 35; versionCode = 6; versionName = "0.3.3" }
+    defaultConfig { applicationId = "com.proguard.child"; minSdk = 26; targetSdk = 35; versionCode = 7; versionName = "0.4.0" }
     signingConfigs {
         getByName("debug") {
             val keystoreFile = rootProject.file("proguard-ci-signing.jks")
@@ -37,5 +37,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.2.0")
     implementation("com.google.firebase:firebase-firestore-ktx")
     implementation("com.google.firebase:firebase-messaging-ktx")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

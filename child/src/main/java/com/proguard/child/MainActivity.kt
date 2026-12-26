@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
+import android.provider.Settings
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -336,6 +338,38 @@ private fun ChildPanel(uid: String, email: String, signOut: () -> Unit) {
                 Text("Gizli kamera, mikrofon və səssiz media toplanması yoxdur. Paylaşımı istənilən vaxt söndürə bilərsən.",
                     color = Muted, fontSize = 12.sp)
             }
+        }
+        if (linked) {
+            Button(onClick = {
+                val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val lat = 0.0; val lng = 0.0
+                // SOS: use last known via service prefs not available here; send alert doc with battery
+                val bm = ctx.getSystemService(BatteryManager::class.java)
+                val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                db.collection("devices").document(uid).collection("alerts").add(
+                    mapOf("type" to "sos", "battery" to level, "ts" to Timestamp.now())
+                ).addOnSuccessListener { msg = "SOS valideynə göndərildi!" }
+                 .addOnFailureListener { msg = it.localizedMessage ?: "SOS göndərilə bilmədi." }
+            }, modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFD92D20))) { Text("🆘  SOS — TƏCİLİ YARDIM") }
+            OutlinedButton(onClick = {
+                try { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { msg = "Ayarlar açıla bilmədi." }
+            }, modifier = Modifier.fillMaxWidth()) { Text("İstifadə statistikası icazəsi") }
+            Text("Statistika üçün: açılan siyahıda Pro Guard Child-ı tap və icazəni ver.", color = Muted, fontSize = 11.sp)
+            OutlinedButton(onClick = {
+                val cn = android.content.ComponentName(ctx, ProGuardAdminReceiver::class.java)
+                val dpm = ctx.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                if (dpm != null && dpm.isAdminActive(cn)) { msg = "Qoruma artıq aktivdir." }
+                else {
+                    val i = Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    i.putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, cn)
+                    i.putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION, "ProGuard Child-ın asanlıqla silinməsinin qarşısını alır.")
+                    try { ctx.startActivity(i) } catch (e: Exception) { msg = "Cihaz admini açıla bilmədi." }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Silinmədən qoruma (Cihaz Admini)") }
+            OutlinedButton(onClick = {
+                try { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } catch (e: Exception) { msg = "Ayarlar açıla bilmədi." }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Məkan icazə ayarları") }
         }
         TextButton(onClick = signOut, modifier = Modifier.align(Alignment.End)) { Text("Çıxış") }
     }

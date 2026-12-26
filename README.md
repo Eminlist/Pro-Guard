@@ -1,47 +1,57 @@
-# Pro Guard™ 0.3.0
-Privacy-first Android parent/child device-linking app.
+# Pro Guard™ 0.4.0
+Şəffaf, ailə təhlükəsizliyi üçün Android valideyn/uşaq cihaz əlaqə tətbiqi.
 
-## Android apps
-- Admin: 
-- Child: 
-- Both keep their application IDs and use the same private signing keystore so future signed updates can install over the existing app. Increment `versionCode` for every update.
+## Android tətbiqləri
+- Admin (`com.proguard.admin`): valideyn paneli — xəritə, zonalar, statistika, əmrlər.
+- Child (`com.proguard.child`): uşaq cihazı — məkan xidməti, SOS, statistika.
+- Hər iki tətbiq eyni stabil imza açarını istifadə edir; gələcək yeniləmələr mövcud tətbiqin üstünə quraşdırıla bilər. Hər yeniləmədə `versionCode`-u artırın.
 
-## Implemented in 0.3.0
-- Firebase Authentication (email/password and Google sign-in).
-- Admin creates an 8-character, single-use pairing code valid for 10 minutes.
-- Child enters the code to link its signed-in account to the Admin account.
-- Admin dashboard receives the linked device record from Cloud Firestore.
-- Child can enable/disable the consent flags for location and selected-media sharing; the settings are synchronized to Firestore.
-- Premium dark/cyan Compose theme and custom launcher icon for both apps.
+## 0.4.0-da həyata keçirilib
+- Firebase Authentication (e-poçt/şifrə və Google girişi).
+- Admin 10 dəqiqəlik, birdəfəlik 8 simvolluq qoşulma kodu yaradır; Child kodu daxil edərək öz hesabını valideyn hesabına bağlayır.
+- Admin paneli qoşulmuş cihazları Cloud Firestore-dan canlı izləyir.
+- Child razılığı ilə görünən foreground xidmət bildirişi altında GPS məkanı, batareya, şarj vəziyyəti və internet növü göndərilir.
+- Admin-də OSM əsaslı canlı xəritə: cihaz işarəsi, dəqiqlik dairəsi, istiqamət, zonalar.
+- Təhlükəsiz zonalar (Ev/Bağça): Admin xəritədə uzun basaraq zona yaradır; Child giriş/çıxış xəbərdarlıqlarını `alerts` kolleksiyasına yazır.
+- Bugünkü ekran vaxtı: Child `UsageStatsManager` ilə statistikanı göndərir (istifadə icazəsi tələb olunur).
+- Əmrlər: Admin `commands` alt-kolleksiyasına `locate`, `ring`, `block`, `unblock` yazır; Child icra edir. Bloklama yalnız Device Owner / Profile Owner rejimində realdır (Android məhdudiyyəti).
+- SOS düyməsi (Child), cihaz yenidən başladıqda xidmət bərpası, Device Admin ilə silinmədən qoruma.
+- Premium tünd/göy Compose teması və xüsusi launcher ikonu hər iki tətbiqdə.
 
-## Required Firebase setup
-1. In Firebase Console, enable Authentication providers used by the app (Email/Password and Google).
-2. Enable Cloud Firestore.
-3. Open Firestore **Rules** and publish the contents of `firestore.rules` from this repository. Do not use public read/write rules.
-4. Register both Android application IDs above in the same Firebase project and configure the two GitHub Actions Firebase JSON secrets.
+## Tələb olunan Firebase qurulumu
+1. Firebase Console-da istifadə olunan Authentication provayderlərini aktiv edin (Email/Password və Google).
+2. Cloud Firestore-u aktiv edin.
+3. Firestore **Rules** bölməsində bu repo-dakı `firestore.rules` məzmununu yayımlayın. Açıq read/write qaydalarından istifadə etməyin.
+4. Hər iki Android application ID-ni eyni Firebase layihəsində qeyd edin və iki GitHub Actions Firebase JSON secret-ini konfiqurasiya edin.
 
-The pairing flow will not work until the Firestore rules in `firestore.rules` have been published to the Firebase project.
+Qoşulma axını `firestore.rules` Firebase layihəsinə yayımlanana qədər işləməyəcək.
 
-## GitHub Actions secrets
+## GitHub Actions secret-ləri
 Firebase:
-- `ADMIN_GOOGLE`
-- `CHILD_GOOGLE`
+- `ADMIN_GOOGLE_SERVICES_JSON_B64`
+- `CHILD_GOOGLE_SERVICES_JSON_B64`
 
-Signing (same keystore must be retained permanently):
-- `ANDROID_`
-- `ANDROID_`
-- `ANDROID_`
-- `ANDROID_`
+İmzalama (eyni keystore daimi saxlanmalıdır):
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
 
-Never commit `googl.json`, the JKS keystore, or passwords to the repository.
+Əlavə:
+- `MAPS_API_KEY`
+
+Heç vaxt `google-services.json`, JKS keystore və ya şifrələri repo-ya commit etməyin.
 
 ## Build
 ```bash
-gradle :admin:ass :child:ass
+gradle --no-daemon :admin:assembleDebug :child:assembleDebug
 ```
+GitHub-da `main`-ə push avtomatik debug APK artifact-lərini yığır; **Actions → ProGuard™ Release → Run workflow** stabil imzalı `ProGuard-Admin.apk` və `ProGuard-Child.apk`-nı GitHub Release kimi yayımlayır.
 
-## Not yet implemented
-Real GPS collection, background location service, Android usage-access statistics, FCM notifications, and user-picked media upload are not implemented in this milestone. The current location/media controls store consent preferences only; they do not collect or transmit location or media. Camera/microphone access is not included and will not run covertly.
+## Hələ implement edilməyib
+- Media yükləmə (seçilmiş media razılığı yalnız bayraqdır; real upload yoxdur).
+- FCM push bildirişləri (hazırda xəbərdarlıqlar Firestore `alerts` kolleksiyasındadır).
+- Audio/video funksiyaları yoxdur; kamera/mikrofon heç vaxt gizli işlədilmir.
 
-## Privacy and safety
-Pairing is explicit and visible. Child-side sharing controls remain visible and can be turned off. No hidden app mode, covert recording, or silent media collection.
+## Məxfilik və təhlükəsizlik
+Qoşulma açıq və görünəndir. Child tərəfindəki paylaşım nəzarəti görünür və istənilən vaxt söndürülə bilər. Gizli tətbiq rejimi, gizli qeyd və ya səssiz media toplama yoxdur.
