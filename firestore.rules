@@ -43,7 +43,7 @@ service cloud.firestore {
       allow update: if request.auth != null
         && resource.data.childUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['sharingLocation','sharingMedia','lastSeen','online','battery']);
+             .hasOnly(['sharingLocation','sharingMedia','lastSeen','online','battery','latitude','longitude','accuracyMeters','locationUpdatedAt']);
       allow delete: if false;
     }
   }
