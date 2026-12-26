@@ -326,7 +326,7 @@ private fun Dashboard(uid: String, email: String, signOut: () -> Unit) {
                     Text(d.model, color = Muted, fontSize = 12.sp)
                     val bat = if (d.battery in 0..100) "${d.battery}%" else "—"
                     Text("Batareya: $bat  •  ${statusText(d)}", color = Cyan, fontSize = 13.sp)
-                    Text("Konum paylaşımı: ${if (d.location) "İcazə verilib" else "Bağlı"}  •  Media: ${if (d.media) "Açıq" else "Bağlı"}", color = Muted, fontSize = 12.sp)
+                    Text("Məkan paylaşımı: ${if (d.location) "İcazə verilib" else "Bağlı"}  •  Media: ${if (d.media) "Açıq" else "Bağlı"}", color = Muted, fontSize = 12.sp)
                     if (d.latitude != null && d.longitude != null) {
                         Text("Son mövqe: ${"%.5f".format(d.latitude)}, ${"%.5f".format(d.longitude)}", color = Color.White, fontSize = 12.sp)
                         Text("Yenilənmə: ${if (d.locationUpdatedAt > 0) java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(d.locationUpdatedAt)) else "—"}", color = Muted, fontSize = 11.sp)
