@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.proguard.admin"
     compileSdk = 35
-    defaultConfig { applicationId = "com.proguard.admin"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "0.2.0" }
+    defaultConfig { applicationId = "com.proguard.admin"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "0.3.0" }
     signingConfigs {
         getByName("debug") {
             val keystoreFile = rootProject.file("proguard-ci-signing.jks")
