@@ -1,16 +1,48 @@
 package com.proguard.child
+
 import android.app.Activity
-import android.os.Bundle
+import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -27,47 +59,256 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Date
+import kotlinx.coroutines.delay
 
-private val Ink=Color(0xFF071019); private val Panel=Color(0xFF102330); private val Cyan=Color(0xFF35D5E5); private val Muted=Color(0xFF9DB0BC)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{
- MaterialTheme(colorScheme=darkColorScheme(primary=Cyan,background=Ink,surface=Panel)){var user by remember{mutableStateOf(FirebaseAuth.getInstance().currentUser)}
- if(user==null) AuthScreen{user=FirebaseAuth.getInstance().currentUser} else ChildPanel(user!!.uid,user!!.email.orEmpty()){FirebaseAuth.getInstance().signOut();user=null}
- }}}}
+private val Ink = Color(0xFF071019)
+private val Panel = Color(0xFF102330)
+private val Cyan = Color(0xFF35D5E5)
+private val Muted = Color(0xFF9DB0BC)
 
-@Composable private fun AuthScreen(done:()->Unit){
- val auth=remember{FirebaseAuth.getInstance()};val ctx=LocalContext.current
- val client=remember{GoogleSignIn.getClient(ctx,GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).requestIdToken(ctx.getString(R.string.default_web_client_id)).requestEmail().build())}
- var email by remember{mutableStateOf("")};var pass by remember{mutableStateOf("")};var create by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var msg by remember{mutableStateOf("")}
- val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){r->if(r.resultCode==Activity.RESULT_OK)try{val a=GoogleSignIn.getSignedInAccountFromIntent(r.data).getResult(com.google.android.gms.common.api.ApiException::class.java);busy=true;auth.signInWithCredential(GoogleAuthProvider.getCredential(a.idToken,null)).addOnCompleteListener{busy=false;if(it.isSuccessful)done()else msg=it.exception?.localizedMessage ?: "Google girişi alınmadı."}}catch(e:Exception){busy=false;msg=e.localizedMessage ?: "Google girişi alınmadı."}}
- Surface(Modifier.fillMaxSize(),color=Ink){Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-  Header();Spacer(Modifier.height(24.dp));OutlinedTextField(email,{email=it},label={Text("E-poçt")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedTextField(pass,{pass=it},label={Text("Şifrə")},visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
-  Button(enabled=!busy,onClick={if(email.isBlank()||pass.length<6)msg="E-poçt və ən azı 6 simvolluq şifrə daxil et." else{busy=true;val t=if(create)auth.createUserWithEmailAndPassword(email.trim(),pass)else auth.signInWithEmailAndPassword(email.trim(),pass);t.addOnCompleteListener{busy=false;if(it.isSuccessful)done()else msg=it.exception?.localizedMessage ?: "Giriş alınmadı."}}},modifier=Modifier.fillMaxWidth()){Text(if(create)"Hesab yarat" else "Daxil ol")}
-  OutlinedButton(enabled=!busy,onClick={launcher.launch(client.signInIntent)},modifier=Modifier.fillMaxWidth()){Text("Google ilə daxil ol")};TextButton(onClick={create=!create}){Text(if(create)"Daxil ol" else "Yeni hesab yarat")};if(msg.isNotBlank())Text(msg,color=Color(0xFFFF9B8F))
- }}
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Ink, surface = Panel)) {
+                var user by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser) }
+                Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = Ink) {
+                    if (user == null) {
+                        AuthScreen { user = FirebaseAuth.getInstance().currentUser }
+                    } else {
+                        ChildPanel(user!!.uid, user!!.email.orEmpty()) {
+                            FirebaseAuth.getInstance().signOut()
+                            user = null
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
-@Composable private fun Header(){Box(Modifier.size(58.dp).background(Brush.linearGradient(listOf(Cyan,Color(0xFF087E9A))),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){Text("PG",color=Ink,fontSize=23.sp,fontWeight=FontWeight.Black)};Text("PRO GUARD",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text("CHILD DEVICE",color=Cyan,fontSize=10.sp,letterSpacing=2.sp)}
 
-@Composable private fun ChildPanel(uid:String,email:String,signOut:()->Unit){
- val db=remember{FirebaseFirestore.getInstance()};var code by remember{mutableStateOf("")};var msg by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var linked by remember{mutableStateOf(false)};var loc by remember{mutableStateOf(false)};var media by remember{mutableStateOf(false)}
- DisposableEffect(uid){val reg=db.collection("devices").document(uid).addSnapshotListener{s,e->if(e==null&&s!=null&&s.exists()){linked=true;loc=s.getBoolean("sharingLocation")?:false;media=s.getBoolean("sharingMedia")?:false}else if(e==null)linked=false};onDispose{reg.remove()}}
- Surface(Modifier.fillMaxSize(),color=Ink){Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
-  Header();Text(email,color=Muted,fontSize=12.sp)
-  Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   Text(if(linked)"VALİDEYN HESABINA QOŞULUB" else "VALİDEYN CİHAZINA QOŞUL",color=Cyan,fontSize=11.sp,fontWeight=FontWeight.Bold)
-   if(!linked){Text("Admin tətbiqində yaradılmış 8 simvolluq kodu daxil et.",color=Muted,fontSize=12.sp);OutlinedTextField(code,{code=it.uppercase().filter{c->c.isLetterOrDigit()}.take(8)},label={Text("Qoşulma kodu")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    Button(enabled=!busy,onClick={if(code.length!=8){msg="8 simvolluq kod daxil et.";return@Button};busy=true;msg="";val cr=db.collection("pairingCodes").document(code);val dr=db.collection("devices").document(uid)
-     db.runTransaction{tx->val p=tx.get(cr);val exp=p.getTimestamp("expiresAt")?.toDate();val owner=p.getString("ownerUid");if(!p.exists()||p.getBoolean("used")==true||owner.isNullOrBlank()||exp==null||exp.before(Date()))throw IllegalStateException("Kod yanlışdır, istifadə olunub və ya vaxtı bitib.")
-      tx.update(cr,mapOf("used" to true,"childUid" to uid));tx.set(dr,mapOf("ownerUid" to owner,"childUid" to uid,"deviceName" to "${Build.MANUFACTURER} ${Build.MODEL}","model" to Build.MODEL,"connectedAt" to Timestamp.now(),"lastSeen" to Timestamp.now(),"online" to true,"sharingLocation" to false,"sharingMedia" to false,"pairingCode" to code))
-     }.addOnSuccessListener{busy=false;linked=true;msg="Cihaz uğurla qoşuldu."}.addOnFailureListener{busy=false;msg=it.localizedMessage ?: "Qoşulma alınmadı. Firestore qaydalarını yoxla."}
-    },modifier=Modifier.fillMaxWidth()){Text(if(busy)"Qoşulur..." else "Valideynə qoşul")}
-   }else Text("Bu cihaz valideyn hesabına qoşulub. Paylaşım seçimlərini aşağıdan idarə et.",color=Color.White,fontSize=13.sp)
-   if(msg.isNotBlank())Text(msg,color=if(msg.contains("uğur"))Cyan else Color(0xFFFF9B8F),fontSize=12.sp)
-  }}
-  Text("MƏLUMAT PAYLAŞIMI",color=Cyan,fontWeight=FontWeight.Bold,fontSize=11.sp)
-  Consent("Konum paylaşımı","Bu seçim yalnız razılığını bildirir; GPS paylaşımı növbəti mərhələdə ayrıca Android icazəsi ilə aktivləşdiriləcək.",loc,linked){v->loc=v;db.collection("devices").document(uid).update("sharingLocation",v,"lastSeen",Timestamp.now()).addOnFailureListener{msg=it.localizedMessage ?: "Yadda saxlanmadı."}}
-  Consent("Seçilmiş media","Yalnız istifadəçinin Android fayl seçicisində seçdiyi fayllar nəzərdə tutulur.",media,linked){v->media=v;db.collection("devices").document(uid).update("sharingMedia",v,"lastSeen",Timestamp.now()).addOnFailureListener{msg=it.localizedMessage ?: "Yadda saxlanmadı."}}
-  Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(15.dp)){Text("Məxfilik qorunur",color=Color.White,fontWeight=FontWeight.Bold);Text("Gizli kamera, mikrofon və səssiz media toplanması yoxdur. Paylaşımı istənilən vaxt söndürə bilərsən.",color=Muted,fontSize=12.sp)}}
-  Spacer(Modifier.weight(1f));TextButton(onClick=signOut,modifier=Modifier.align(Alignment.End)){Text("Çıxış")}
- }}
+@Composable
+private fun AuthScreen(done: () -> Unit) {
+    val auth = remember { FirebaseAuth.getInstance() }
+    val ctx = LocalContext.current
+    val client = remember {
+        GoogleSignIn.getClient(
+            ctx,
+            GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(ctx.getString(R.string.default_web_client_id))
+                .requestEmail()
+                .build()
+        )
+    }
+    var email by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    var create by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            try {
+                val a = GoogleSignIn.getSignedInAccountFromIntent(r.data)
+                    .getResult(com.google.android.gms.common.api.ApiException::class.java)
+                busy = true
+                auth.signInWithCredential(GoogleAuthProvider.getCredential(a.idToken, null))
+                    .addOnCompleteListener {
+                        busy = false
+                        if (it.isSuccessful) done() else msg = it.exception?.localizedMessage ?: "Google girişi alınmadı."
+                    }
+            } catch (e: Exception) {
+                busy = false
+                msg = e.localizedMessage ?: "Google girişi alınmadı."
+            }
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Header()
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(email, { email = it }, label = { Text("E-poçt") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(pass, { pass = it }, label = { Text("Şifrə") },
+            visualTransformation = PasswordVisualTransformation(), singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        Button(
+            enabled = !busy,
+            onClick = {
+                if (email.isBlank() || pass.length < 6) {
+                    msg = "E-poçt və ən azı 6 simvolluq şifrə daxil et."
+                } else {
+                    busy = true
+                    val t = if (create) auth.createUserWithEmailAndPassword(email.trim(), pass)
+                    else auth.signInWithEmailAndPassword(email.trim(), pass)
+                    t.addOnCompleteListener {
+                        busy = false
+                        if (it.isSuccessful) done() else msg = it.exception?.localizedMessage ?: "Giriş alınmadı."
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (create) "Hesab yarat" else "Daxil ol") }
+        OutlinedButton(enabled = !busy, onClick = { launcher.launch(client.signInIntent) },
+            modifier = Modifier.fillMaxWidth()) { Text("Google ilə daxil ol") }
+        TextButton(onClick = { create = !create }) { Text(if (create) "Daxil ol" else "Yeni hesab yarat") }
+        if (msg.isNotBlank()) Text(msg, color = Color(0xFFFF9B8F))
+    }
 }
-@Composable private fun Consent(title:String,desc:String,value:Boolean,enabled:Boolean,change:(Boolean)->Unit){Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(17.dp)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,color=Color.White,fontWeight=FontWeight.SemiBold);Text(desc,color=Muted,fontSize=11.sp)};Switch(checked=value,onCheckedChange=change,enabled=enabled)}}}
+
+@Composable
+private fun Header() {
+    Box(
+        Modifier.size(58.dp).background(
+            Brush.linearGradient(listOf(Cyan, Color(0xFF087E9A))), RoundedCornerShape(18.dp)
+        ),
+        contentAlignment = Alignment.Center
+    ) { Text("PG", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Black) }
+    Text("PRO GUARD", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+    Text("CHILD DEVICE", color = Cyan, fontSize = 10.sp, letterSpacing = 2.sp)
+}
+
+@Composable
+private fun ChildPanel(uid: String, email: String, signOut: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val ctx = LocalContext.current
+    var code by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var linked by remember { mutableStateOf(false) }
+    var loc by remember { mutableStateOf(false) }
+    var media by remember { mutableStateOf(false) }
+
+    DisposableEffect(uid) {
+        val reg = db.collection("devices").document(uid).addSnapshotListener { s, e ->
+            if (e == null && s != null && s.exists()) {
+                linked = true
+                loc = s.getBoolean("sharingLocation") ?: false
+                media = s.getBoolean("sharingMedia") ?: false
+            } else if (e == null) {
+                linked = false
+            }
+        }
+        onDispose { reg.remove() }
+    }
+
+    // Hər 60 saniyədə batareya və son əlaqə vaxtını göndərir.
+    LaunchedEffect(uid, linked) {
+        if (!linked) return@LaunchedEffect
+        while (true) {
+            val bm = ctx.getSystemService(BatteryManager::class.java)
+            val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+            db.collection("devices").document(uid).update(
+                "lastSeen", Timestamp.now(),
+                "online", true,
+                "battery", level
+            ).addOnFailureListener { msg = it.localizedMessage ?: "Vəziyyət yenilənmədi." }
+            delay(60_000)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Header()
+        Text(email, color = Muted, fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (linked) "VALİDEYN HESABINA QOŞULUB" else "VALİDEYN CİHAZINA QOŞUL",
+                    color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (!linked) {
+                    Text("Admin tətbiqində yaradılmış 8 simvolluq kodu daxil et.", color = Muted, fontSize = 12.sp)
+                    OutlinedTextField(code,
+                        { code = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(8) },
+                        label = { Text("Qoşulma kodu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            if (code.length != 8) { msg = "8 simvolluq kod daxil et."; return@Button }
+                            busy = true
+                            msg = ""
+                            val cr = db.collection("pairingCodes").document(code)
+                            val dr = db.collection("devices").document(uid)
+                            db.runTransaction { tx ->
+                                val p = tx.get(cr)
+                                val exp = p.getTimestamp("expiresAt")?.toDate()
+                                val owner = p.getString("ownerUid")
+                                if (!p.exists() || p.getBoolean("used") == true || owner.isNullOrBlank()
+                                    || exp == null || exp.before(Date())
+                                ) throw IllegalStateException("Kod yanlışdır, istifadə olunub və ya vaxtı bitib.")
+                                tx.update(cr, mapOf("used" to true, "childUid" to uid))
+                                tx.set(dr, mapOf(
+                                    "ownerUid" to owner,
+                                    "childUid" to uid,
+                                    "deviceName" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                                    "model" to Build.MODEL,
+                                    "connectedAt" to Timestamp.now(),
+                                    "lastSeen" to Timestamp.now(),
+                                    "online" to true,
+                                    "sharingLocation" to false,
+                                    "sharingMedia" to false,
+                                    "pairingCode" to code
+                                ))
+                            }.addOnSuccessListener { busy = false; linked = true; msg = "Cihaz uğurla qoşuldu." }
+                                .addOnFailureListener {
+                                    busy = false
+                                    msg = it.localizedMessage ?: "Qoşulma alınmadı. Firestore qaydalarını yoxla."
+                                }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "Qoşulur..." else "Valideynə qoşul") }
+                } else {
+                    Text("Bu cihaz valideyn hesabına qoşulub. Paylaşım seçimlərini aşağıdan idarə et.",
+                        color = Color.White, fontSize = 13.sp)
+                }
+                if (msg.isNotBlank())
+                    Text(msg, color = if (msg.contains("uğur")) Cyan else Color(0xFFFF9B8F), fontSize = 12.sp)
+            }
+        }
+        Text("MƏLUMAT PAYLAŞIMI", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        Consent("Konum paylaşımı",
+            "Bu seçim yalnız razılığını bildirir; GPS paylaşımı növbəti mərhələdə ayrıca Android icazəsi ilə aktivləşdiriləcək.",
+            loc, linked) { v ->
+            loc = v
+            db.collection("devices").document(uid)
+                .update("sharingLocation", v, "lastSeen", Timestamp.now())
+                .addOnFailureListener { msg = it.localizedMessage ?: "Yadda saxlanmadı." }
+        }
+        Consent("Seçilmiş media",
+            "Yalnız istifadəçinin Android fayl seçicisində seçdiyi fayllar nəzərdə tutulur.",
+            media, linked) { v ->
+            media = v
+            db.collection("devices").document(uid)
+                .update("sharingMedia", v, "lastSeen", Timestamp.now())
+                .addOnFailureListener { msg = it.localizedMessage ?: "Yadda saxlanmadı." }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(15.dp)) {
+                Text("Məxfilik qorunur", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Gizli kamera, mikrofon və səssiz media toplanması yoxdur. Paylaşımı istənilən vaxt söndürə bilərsən.",
+                    color = Muted, fontSize = 12.sp)
+            }
+        }
+        TextButton(onClick = signOut, modifier = Modifier.align(Alignment.End)) { Text("Çıxış") }
+    }
+}
+
+@Composable
+private fun Consent(title: String, desc: String, value: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(desc, color = Muted, fontSize = 11.sp)
+            }
+            Switch(checked = value, onCheckedChange = change, enabled = enabled)
+        }
+    }
+}
