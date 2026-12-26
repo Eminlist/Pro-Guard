@@ -1,16 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application
-        android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="Pro Guard Child"
-        android:icon="@drawable/pro_guard_icon"
-        android:roundIcon="@drawable/pro_guard_icon"
-        android:allowBackup="false">
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Pro Guard Child" android:icon="@drawable/pro_guard_icon" android:roundIcon="@drawable/pro_guard_icon" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
+        <service android:name=".LocationForegroundService" android:exported="false" android:foregroundServiceType="location"/>
     </application>
 </manifest>
