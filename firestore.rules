@@ -51,7 +51,7 @@ service cloud.firestore {
              'lastVideoFile','lastVideoAt',
              'lastAudioFile','lastAudioDriveId','lastAudioAt',
              'lastDriveFile','lastDriveId','lastDriveAt','driveFolderId',
-             'mediaList','mediaListUpdatedAt']);
+             'mediaList','mediaListUpdatedAt','serviceStatus','serviceUpdatedAt','locationError']);
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zones','zoneState','blockedApps']);
       allow delete: if false;

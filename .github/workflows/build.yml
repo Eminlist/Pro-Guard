@@ -5,7 +5,7 @@ on:
       version:
         description: "Release versiyası"
         required: false
-        default: "0.6.0"
+        default: "0.6.1"
         type: string
 permissions:
   contents: write
@@ -62,7 +62,7 @@ jobs:
           tag_name: v${{ inputs.version }}
           name: ProGuard ${{ inputs.version }}
           body: |
-            ProGuard v0.6.0 — valideyn nəzarəti (Java, Firebase).
+            ProGuard v0.6.1 — valideyn nəzarəti (Java, Firebase).
 
             Admin: giriş, qoşulma kodu, canlı xəritə, zonalar, statistika, uzaqdan səs yazısı başlat/dayandır, ön/arxa şəkil və 10 saniyəlik video, cihaz ayarları (səs keyfiyyəti, yüksək səs/hərəkətsizlik həssaslığı, Drive saxlama müddəti), telefondakı media siyahısından seçilmiş faylı Drive-a yükləmə, Drive qovluğunu açma.
 

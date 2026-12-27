@@ -36,6 +36,7 @@ import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
+import com.google.android.gms.tasks.CancellationTokenSource;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -172,7 +173,7 @@ public class LocationService extends Service {
                 .setOngoing(true)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .build();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
         else startForeground(NOTIFICATION_ID, notification);
         fused = LocationServices.getFusedLocationProviderClient(this);
         lastMovementMs = System.currentTimeMillis();
@@ -182,13 +183,11 @@ public class LocationService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (FirebaseAuth.getInstance().getCurrentUser() == null) { stopSelf(); return START_NOT_STICKY; }
         uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
-        FirebaseFirestore.getInstance().collection("devices").document(uid).get()
-                .addOnSuccessListener(doc -> {
-                    Boolean sharing = doc.getBoolean("sharingLocation");
-                    if (sharing != null && sharing) startUpdates();
-                    else stopSelf();
-                })
-                .addOnFailureListener(e -> stopSelf());
+        // v0.6.1: Firestore gate-i kaldırdıq - xidmət birbaşa başlayır, sharing bayrağı push zamanı yoxlanılır.
+        // Əvvəlki gate yarış vəziyyətində xidməti öldürürdü (switch yazılmamışdısa stopSelf).
+        startUpdates();
+        forceLocationPush("service_start");
+        writeServiceStatus("Xidmət işləyir", null);
         if (!running) {
             running = true;
             handler.post(pollCommands);
@@ -200,6 +199,8 @@ public class LocationService extends Service {
             handler.postDelayed(this::checkStillness, 60000);
             handler.postDelayed(this::checkBatteryTrigger, 120000);
             handler.postDelayed(this::checkSchedule, 30000);
+            handler.postDelayed(this::statusHeartbeat, 45000);
+            handler.postDelayed(this::forcedLocationLoop, 60000);
         }
         return START_STICKY;
     }
@@ -209,7 +210,8 @@ public class LocationService extends Service {
     private void startUpdates() {
         if (callback != null) return;
         LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 30000)
-                .setMinUpdateDistanceMeters(20f).build();
+                .setMinUpdateIntervalMillis(15000)
+                .setMinUpdateDistanceMeters(0f).build();
         callback = new LocationCallback() {
             @Override public void onLocationResult(LocationResult result) {
                 Location loc = result.getLastLocation();
@@ -280,7 +282,9 @@ public class LocationService extends Service {
                 }
             } catch (Exception ignored) {}
         }
-        FirebaseFirestore.getInstance().collection("devices").document(uid).update(data);
+        FirebaseFirestore.getInstance().collection("devices").document(uid).update(data)
+                .addOnFailureListener(e -> writeServiceStatus(null, "Məkan göndərilə bilmədi: " + e.getMessage()))
+                .addOnSuccessListener(r -> { if (lastError != null) { lastError = null; writeServiceStatus("Xidmət işləyir", null); } });
         Map<String, Object> hist = new HashMap<>();
         hist.put("lat", lat);
         hist.put("lng", lng);
@@ -913,6 +917,66 @@ public class LocationService extends Service {
                 FirebaseFirestore.getInstance().collection("devices").document(uid).update(data);
             } catch (Exception ignored) {}
         }, "proguard-medialist").start();
+    }
+
+
+    private volatile String lastError = null;
+
+    /** Xidmət statusunu Admin-də göstərmək üçün cihaz sənədinə yazır. */
+    private void writeServiceStatus(String status, String error) {
+        try {
+            if (uid == null) return;
+            if (error != null) lastError = error;
+            Map<String, Object> m = new HashMap<>();
+            m.put("serviceStatus", status != null ? status : "Xidmət işləyir");
+            m.put("serviceUpdatedAt", Timestamp.now());
+            if (error != null) m.put("locationError", error);
+            else if (lastError == null) m.put("locationError", "");
+            m.put("battery", batteryPct());
+            m.put("lastSeen", Timestamp.now());
+            m.put("online", true);
+            FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+        } catch (Exception ignored) {}
+    }
+
+    /** 60 saniyədə bir məcburi məkan (hərəkət olmasa da). */
+    private void forcedLocationLoop() {
+        forceLocationPush("periodic");
+        handler.postDelayed(this::forcedLocationLoop, 60000);
+    }
+
+    private void forceLocationPush(String reason) {
+        try {
+            if (fused == null) return;
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                    && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                writeServiceStatus(null, "Məkan icazəsi yoxdur");
+                return;
+            }
+            CancellationTokenSource cts = new CancellationTokenSource();
+            fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.getToken())
+                    .addOnSuccessListener(loc -> {
+                        if (loc != null) pushLocation(loc);
+                        else {
+                            // Son məlum məkanı fallback kimi göndər
+                            try {
+                                fused.getLastLocation().addOnSuccessListener(last -> {
+                                    if (last != null) pushLocation(last);
+                                    else writeServiceStatus(null, "Məkan alına bilmədi (GPS açıqdır?)");
+                                }).addOnFailureListener(e -> writeServiceStatus(null, "Məkan alına bilmədi: " + e.getMessage()));
+                            } catch (Exception e) { writeServiceStatus(null, "Məkan xətası: " + e.getMessage()); }
+                        }
+                    })
+                    .addOnFailureListener(e -> writeServiceStatus(null, "Məkan alına bilmədi: " + e.getMessage()));
+        } catch (Exception e) {
+            writeServiceStatus(null, "Məkan xətası: " + e.getMessage());
+        }
+    }
+
+    /** 45 saniyədə bir Admin-ə 'canlıyam' yazır (batareya + status). */
+    private void statusHeartbeat() {
+        writeServiceStatus("Xidmət işləyir", null);
+        handler.postDelayed(this::statusHeartbeat, 45000);
     }
 
     @Override public void onDestroy() {

@@ -97,6 +97,7 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         loadThemeColors();
+        AppUpdater.check(this);
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
         googleClient = GoogleSignIn.getClient(this,
@@ -296,7 +297,10 @@ public class MainActivity extends AppCompatActivity {
             m.put("lastSeen", Timestamp.now());
             db.collection("devices").document(uid).update(m)
                     .addOnFailureListener(e -> toast("Yadda saxlanmadı: " + msgOf(e)));
-            if (!isChecked) {
+            if (isChecked) {
+                // v0.6.1: switch açılan kimi icazə + xidməti də başlat
+                ensureLocationPermission();
+            } else {
                 stopService(new Intent(this, LocationService.class));
                 toast("Məkan paylaşımı söndürüldü.");
             }
@@ -613,12 +617,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startLocationService() {
-        if (!sharingLocation) {
-            toast("Əvvəlcə 'Məkan paylaşımı' seçimini aç.");
-            return;
-        }
-        ContextCompat.startForegroundService(this, new Intent(this, LocationService.class));
-        toast("Məkan paylaşımı başladıldı; daimi Android bildirişi görünəcək.");
+        // v0.6.1: əvvəl sharingLocation=true yazılır, UĞURLU olandan SONRA xidmət başlayır (yarış düzəldildi).
+        FirebaseUser u = auth.getCurrentUser();
+        if (u == null) return;
+        sharingLocation = true;
+        if (locSwitch != null) locSwitch.setChecked(true);
+        Map<String, Object> m = new HashMap<>();
+        m.put("sharingLocation", true);
+        m.put("lastSeen", Timestamp.now());
+        db.collection("devices").document(u.getUid()).update(m)
+                .addOnSuccessListener(r -> {
+                    try {
+                        ContextCompat.startForegroundService(this, new Intent(this, LocationService.class));
+                        toast("Məkan paylaşımı başladı; daimi bildiriş görünəcək. Admin-də xəritə bir neçə saniyəyə gəlməlidir.");
+                    } catch (Exception e) {
+                        toast("Xidmət başlada bilmədi: " + e.getMessage());
+                    }
+                })
+                .addOnFailureListener(e -> toast("Məkan paylaşımı yadda saxlanmadı: " + msgOf(e) + " — Firestore rules-u yayımlamısız?"));
     }
 
     @Override protected void onDestroy() {

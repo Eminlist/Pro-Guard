@@ -220,7 +220,8 @@ public class MainActivity extends AppCompatActivity {
 
         Button logout = btnOutline("Çıxış");
         logout.setOnClickListener(v -> {
-            if (devicesReg != null) devicesReg.remove();
+            AppUpdater.check(this);
+        if (devicesReg != null) devicesReg.remove();
             for (ListenerRegistration r : alertsRegs.values()) r.remove();
             alertsRegs.clear();
             auth.signOut();
@@ -343,6 +344,14 @@ public class MainActivity extends AppCompatActivity {
         String driveFolderId = d.getString("driveFolderId");
         if (driveFolderId != null && !driveFolderId.isEmpty()) {
             card.addView(tv("Drive qovluq ID: " + driveFolderId, 11, MUTED, false));
+        }
+        String svcStatus = d.getString("serviceStatus");
+        String locErr = d.getString("locationError");
+        if (svcStatus != null && !svcStatus.isEmpty()) {
+            card.addView(tv("Xidmət: " + svcStatus + " (" + fmtTime(tsMillis(d.get("serviceUpdatedAt"))) + ")", 11, MUTED, false));
+        }
+        if (locErr != null && !locErr.isEmpty()) {
+            card.addView(tv("⚠ " + locErr, 11, CYAN, false));
         }
         String network = d.getString("network");
         Boolean charging = d.getBoolean("charging");
@@ -499,7 +508,42 @@ public class MainActivity extends AppCompatActivity {
             createZone.setOnClickListener(v -> showZoneDialog(d.getId(), lat, lng));
             card.addView(createZone);
         } else {
-            card.addView(tv("Məkan məlumatı hələ gəlməyib. Child-da məkan paylaşımını aç və icazəni ver.", 11, MUTED, false));
+            card.addView(tv("Məkan məlumatı hələ gəlməyib. Child-da: 1) 'Məkan paylaşımı' seçimini aç, 2) 'Məkan paylaşımını başlat' düyməsini bas, 3) icazəni 'Həmişə icazə ver' seç. Xidmət statusu yuxarıda görünür.", 11, MUTED, false));
+        }
+        // v0.6.1: səs/şəkil/video düymələri məkan gəlməsə də həmişə görünür
+        {
+            LinearLayout row2 = new LinearLayout(this);
+            Button locate2 = btnOutline("📍 Məkanı yenilə");
+            locate2.setOnClickListener(v -> sendCommand(d.getId(), "locate", ""));
+            Button ring2 = btnOutline("🔔 Zəng et");
+            ring2.setOnClickListener(v -> sendCommand(d.getId(), "ring", ""));
+            row2.addView(locate2);
+            row2.addView(ring2);
+            card.addView(row2);
+        }
+
+
+        // --- v0.6.1: həmişə görünən əmr düymələri (məkan olmasa da) ---
+        if (lat == null || lng == null) {
+            card.addView(tv("SƏS VƏ KAMERA ƏMRLƏRİ", 12, CYAN, true));
+            LinearLayout mr = new LinearLayout(this);
+            Button sa = btnOutline("🎙 Səs başlat"); sa.setOnClickListener(v -> sendCommand(d.getId(), "start_audio", ""));
+            Button so = btnOutline("⏹ Dayandır"); so.setOnClickListener(v -> sendCommand(d.getId(), "stop_audio", ""));
+            mr.addView(sa); mr.addView(so); card.addView(mr);
+            LinearLayout pr = new LinearLayout(this);
+            Button fp = btnOutline("🤳 Ön şəkil"); fp.setOnClickListener(v -> sendCommand(d.getId(), "take_photo", "front"));
+            Button bp = btnOutline("📷 Arxa şəkil"); bp.setOnClickListener(v -> sendCommand(d.getId(), "take_photo", "back"));
+            pr.addView(fp); pr.addView(bp); card.addView(pr);
+            LinearLayout vr = new LinearLayout(this);
+            Button fv = btnOutline("🎬 Ön video"); fv.setOnClickListener(v -> sendCommand(d.getId(), "take_video", "front:10"));
+            Button bv = btnOutline("🎬 Arxa video"); bv.setOnClickListener(v -> sendCommand(d.getId(), "take_video", "back:10"));
+            vr.addView(fv); vr.addView(bv); card.addView(vr);
+            Button sb = btnOutline("⚙️ Cihaz ayarları"); sb.setOnClickListener(v -> showSettingsDialog(d.getId())); card.addView(sb);
+            Button od = btnOutline("Drive qovluğunu aç"); od.setOnClickListener(v -> {
+                String fid = d.getString("driveFolderId");
+                if (fid == null || fid.isEmpty()) toast("Drive qovluğu hələ yaranmayıb.");
+                else { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/folders/" + fid))); } catch (Exception e) { toast("Drive açıla bilmədi."); } }
+            }); card.addView(od);
         }
 
         // usage
