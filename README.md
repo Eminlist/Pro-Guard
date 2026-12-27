@@ -1,25 +1,20 @@
-# ProGuard 0.5.0 (sadə Java versiyası)
+# ProGuard 0.7.0
 
-Şəffaf ailə təhlükəsizliyi: valideyn (Admin) və uşaq (Child) Android tətbiqləri, Firebase üzərində.
+Şəffaf ailə təhlükəsizliyi: Admin + Child Android tətbiqləri (Firebase).
 
-## Admin
-- E-poçt/şifrə və Google girişi
-- 10 dəqiqəlik birdəfəlik 8 simvolluq qoşulma kodu
-- Qoşulmuş Child cihazları: canlı xəritə (OSM), məkan, dəqiqlik, batareya, şarj, internet növü, son əlaqə
-- Təhlükəsiz zonalar: xəritədə uzun basaraq yarat, giriş/çıxış xəbərdarlıqları
-- Bugünkü ekran vaxtı statistikası və tətbiq bloklama əmrləri
-- Məkanı yenilə / cihazı zənglə tap əmrləri
+## Əsas imkanlar
+- Canlı GPS, zonalar, batareya, internet, SOS
+- Avtomatik / əl ilə səs yazısı (1 saatlıq fayllar, telefonda qalır)
+- Uzaqdan şəkil və 10 saniyəlik video
+- **Canlı səs** və **canlı görüntü** (yaxın real-time)
+- Media siyahısı + seçilmiş faylı Drive-a yükləmə
+- Telegram push, PIN, Device Admin, ikon gizlətmə
+- Cədvəl və xəbərdarlıqlar seçimli
 
-## Child
-- E-poçt/şifrə və Google girişi, kodu daxil edib valideynə qoşulma
-- Görünən foreground bildirişi ilə GPS xidməti (məkan, batareya, statistika)
-- SOS düyməsi, istifadə statistikası icazəsi, Device Admin qorunması
-- Cihaz yenidən başladıqda xidmət bərpası
+## Firebase
+1. Firestore Rules: `firestore.rules` məzmununu yayımlayın
+2. Storage Rules: `storage.rules` məzmununu yayımlayın (Canlı üçün Storage aktiv olmalıdır)
+3. Authentication: Email/Password + Google
+4. `google-services.json` hər modul üçün
 
-## Vacib
-1. Firebase Console → Firestore → Rules bölməsində `firestore.rules` məzmununu yayımlayın.
-2. Child-da məkan icazəsini, fon məkanını, bildirişləri və istifadə statistikasını açın.
-3. Tətbiq bloklama yalnız Device Owner / Profile Owner rejimində realdır (Android məhdudiyyəti).
-
-Build: `gradle --no-daemon :admin:assembleRelease :child:assembleRelease`
-GitHub: Actions → Build and Release → Run workflow (repo secretləri ilə stabil imzalı APK-lar Release-ə çıxır).
+Build: GitHub Actions → Build and Release → version `0.7.0`

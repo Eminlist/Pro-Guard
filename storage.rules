@@ -1,0 +1,18 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /live/{deviceId}/{fileName} {
+      allow write: if request.auth != null
+                   && request.auth.uid == deviceId
+                   && fileName in ['audio.m4a', 'frame.jpg']
+                   && request.resource.size < 5 * 1024 * 1024;
+      allow read: if request.auth != null && (
+        request.auth.uid == deviceId
+        || firestore.get(/databases/(default)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid
+      );
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
