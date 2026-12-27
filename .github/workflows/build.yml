@@ -5,7 +5,7 @@ on:
       version:
         description: "Release versiyası"
         required: false
-        default: "0.6.1"
+        default: "0.7.2"
         type: string
 permissions:
   contents: write
@@ -31,6 +31,13 @@ jobs:
           test -n "$CHILD_JSON" || { echo "Missing CHILD_GOOGLE_SERVICES_JSON_B64"; exit 1; }
           echo "$ADMIN_JSON" | base64 --decode > admin/google-services.json
           echo "$CHILD_JSON" | base64 --decode > child/google-services.json
+      - name: Inject Maps API Key
+        env:
+          MAPS_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$MAPS_KEY" || { echo "Missing MAPS_API_KEY"; exit 1; }
+          sed -i "s/\${MAPS_API_KEY}/$MAPS_KEY/g" admin/src/main/AndroidManifest.xml
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -62,13 +69,12 @@ jobs:
           tag_name: v${{ inputs.version }}
           name: ProGuard ${{ inputs.version }}
           body: |
-            ProGuard v0.6.1 — valideyn nəzarəti (Java, Firebase).
+            ProGuard v0.7.2 — Google Maps + səliqəli UI.
 
-            Admin: giriş, qoşulma kodu, canlı xəritə, zonalar, statistika, uzaqdan səs yazısı başlat/dayandır, ön/arxa şəkil və 10 saniyəlik video, cihaz ayarları (səs keyfiyyəti, yüksək səs/hərəkətsizlik həssaslığı, Drive saxlama müddəti), telefondakı media siyahısından seçilmiş faylı Drive-a yükləmə, Drive qovluğunu açma.
-
-            Child: kodla qoşulma, görünən bildirişli GPS xidməti, SOS, batareya/məkan, avtomatik cədvəl üzrə səs yazısı (1 saatlıq fayllar, 1 dəqiqəlik seqmentlər), yüksək səs və hərəkətsizlik tetikləri, uzaqdan şəkil/video, bütün media tək qovluqda (Android/media/com.proguard.child/ProGuard), seçilmiş və ya avtomatik Drive yükləmə (aktiv Google hesabına, drive.file), Telegram bildirişləri, light/night mövzu, valideyn PIN-i və Device Admin qorunması.
-
-            Vacib: Firebase Console-da firestore.rules məzmununu yayımlayın. Child-da mikrofon/kamera/məkan icazələrini verin.
+            - Google Maps (kiçik xəritə)
+            - Düymələr daha görünən
+            - Qoşulma davamlı
+            - Geri düyməsi çıxarmır
           draft: false
           prerelease: true
           make_latest: true
