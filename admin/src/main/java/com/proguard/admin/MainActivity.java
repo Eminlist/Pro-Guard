@@ -48,10 +48,19 @@ import java.util.Map;
 import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
-    private static final int INK = Color.parseColor("#071019");
-    private static final int PANEL = Color.parseColor("#102330");
-    private static final int CYAN = Color.parseColor("#35D5E5");
-    private static final int MUTED = Color.parseColor("#9DB0BC");
+    private int INK, PANEL, CYAN, MUTED, TXT;
+
+    private void loadThemeColors() {
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (night) {
+            INK = Color.parseColor("#0B1520"); PANEL = Color.parseColor("#132636");
+            CYAN = Color.parseColor("#35D5E5"); MUTED = Color.parseColor("#9DB0BC"); TXT = Color.WHITE;
+        } else {
+            INK = Color.parseColor("#F4F7FA"); PANEL = Color.parseColor("#FFFFFF");
+            CYAN = Color.parseColor("#0EA5C6"); MUTED = Color.parseColor("#5B7285"); TXT = Color.parseColor("#12212E");
+        }
+    }
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
@@ -69,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        loadThemeColors();
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
         googleClient = GoogleSignIn.getClient(this,
@@ -144,7 +154,7 @@ public class MainActivity extends AppCompatActivity {
     private void showAuth() {
         root = new LinearLayout(this);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(tv("PRO GUARD", 26, Color.WHITE, true));
+        root.addView(tv("PRO GUARD", 26, TXT, true));
         root.addView(tv("VALİDEYN HESABI", 12, CYAN, true));
         root.addView(tv("", 10, MUTED, false));
         EditText email = et("E-poçt", false);
@@ -184,7 +194,7 @@ public class MainActivity extends AppCompatActivity {
         if (user == null) { showAuth(); return; }
         ownerUid = user.getUid();
         root = new LinearLayout(this);
-        root.addView(tv("PRO GUARD", 22, Color.WHITE, true));
+        root.addView(tv("PRO GUARD", 22, TXT, true));
         root.addView(tv(user.getEmail() == null ? "" : user.getEmail(), 12, MUTED, false));
 
         LinearLayout pairBox = new LinearLayout(this);
@@ -193,7 +203,7 @@ public class MainActivity extends AppCompatActivity {
         pairBox.setBackgroundColor(PANEL);
         pairBox.addView(tv("BİRDƏFƏLİK QOŞULMA KODU", 12, CYAN, true));
         pairBox.addView(tv("Kod 10 dəqiqə ərzində bir dəfə istifadə oluna bilər.", 12, MUTED, false));
-        codeText = tv("", 28, Color.WHITE, true);
+        codeText = tv("", 28, TXT, true);
         pairBox.addView(codeText);
         msgText = tv("", 12, MUTED, false);
         pairBox.addView(msgText);
@@ -259,6 +269,13 @@ public class MainActivity extends AppCompatActivity {
                 .addOnFailureListener(e -> msgText.setText("Kod yaradılmadı: " + msgOf(e)));
     }
 
+    private String fmtBytes(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024.0);
+        if (bytes < 1024 * 1024 * 1024) return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+        return String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
+    }
+
     private String fmtTime(long ms) {
         if (ms <= 0) return "—";
         return new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(new Date(ms));
@@ -291,7 +308,7 @@ public class MainActivity extends AppCompatActivity {
         if (name == null) name = "Child cihazı";
         String model = d.getString("model");
         if (model == null) model = "Android";
-        card.addView(tv(name, 17, Color.WHITE, true));
+        card.addView(tv(name, 17, TXT, true));
         card.addView(tv(model, 12, MUTED, false));
 
         Long batL = d.getLong("battery");
@@ -307,6 +324,26 @@ public class MainActivity extends AppCompatActivity {
         card.addView(tv("Batareya: " + batStr + "  •  " + status, 13, CYAN, false));
         Boolean locB = d.getBoolean("sharingLocation");
         card.addView(tv("Məkan paylaşımı: " + (locB != null && locB ? "İcazə verilib" : "Bağlı"), 12, MUTED, false));
+        String audioStatus = d.getString("audioStatus");
+        if (audioStatus != null && !audioStatus.isEmpty()) {
+            card.addView(tv("Səs yazısı: " + audioStatus, 12, CYAN, false));
+        }
+        String lastAudio = d.getString("lastAudioFile");
+        if (lastAudio != null && !lastAudio.isEmpty()) {
+            card.addView(tv("Son səs faylı: " + lastAudio, 11, MUTED, false));
+        }
+        String lastPhoto = d.getString("lastPhotoFile");
+        if (lastPhoto != null && !lastPhoto.isEmpty()) {
+            card.addView(tv("Son şəkil: " + lastPhoto + " (" + fmtTime(tsMillis(d.get("lastPhotoAt"))) + ")", 11, MUTED, false));
+        }
+        String lastVideo = d.getString("lastVideoFile");
+        if (lastVideo != null && !lastVideo.isEmpty()) {
+            card.addView(tv("Son video: " + lastVideo + " (" + fmtTime(tsMillis(d.get("lastVideoAt"))) + ")", 11, MUTED, false));
+        }
+        String driveFolderId = d.getString("driveFolderId");
+        if (driveFolderId != null && !driveFolderId.isEmpty()) {
+            card.addView(tv("Drive qovluq ID: " + driveFolderId, 11, MUTED, false));
+        }
         String network = d.getString("network");
         Boolean charging = d.getBoolean("charging");
         if (network != null && !network.isEmpty()) {
@@ -320,7 +357,7 @@ public class MainActivity extends AppCompatActivity {
         long locUpd = tsMillis(d.get("locationUpdatedAt"));
 
         if (lat != null && lng != null) {
-            card.addView(tv(String.format(Locale.US, "Son mövqe: %.5f, %.5f • ±%d m", lat, lng, (int) acc), 12, Color.WHITE, false));
+            card.addView(tv(String.format(Locale.US, "Son mövqe: %.5f, %.5f • ±%d m", lat, lng, (int) acc), 12, TXT, false));
             card.addView(tv("Yenilənmə: " + fmtTime(locUpd), 11, MUTED, false));
 
             MapView map = new MapView(this);
@@ -386,6 +423,78 @@ public class MainActivity extends AppCompatActivity {
             row.addView(ring);
             card.addView(row);
 
+            // --- Səs və kamera əmrləri ---
+            card.addView(tv("SƏS VƏ ŞƏKİL", 12, CYAN, true));
+            card.addView(tv("Yazılar Child-da Android/media/ProGuard (1 saatlıq fayllar), şəkillər Android/media/ProGuard-da qalır və Drive-a yüklənir. Canlı video yoxdur.", 11, MUTED, false));
+            LinearLayout mediaRow = new LinearLayout(this);
+            Button startAudio = btnOutline("🎙 Səs yazısını başlat");
+            Button stopAudio = btnOutline("⏹ Dayandır");
+            startAudio.setOnClickListener(v -> sendCommand(d.getId(), "start_audio", ""));
+            stopAudio.setOnClickListener(v -> sendCommand(d.getId(), "stop_audio", ""));
+            mediaRow.addView(startAudio);
+            mediaRow.addView(stopAudio);
+            card.addView(mediaRow);
+            LinearLayout photoRow = new LinearLayout(this);
+            Button frontPhoto = btnOutline("🤳 Ön kamera şəkli");
+            Button backPhoto = btnOutline("📷 Arxa kamera şəkli");
+            frontPhoto.setOnClickListener(v -> sendCommand(d.getId(), "take_photo", "front"));
+            backPhoto.setOnClickListener(v -> sendCommand(d.getId(), "take_photo", "back"));
+            photoRow.addView(frontPhoto);
+            photoRow.addView(backPhoto);
+            card.addView(photoRow);
+            LinearLayout videoRow = new LinearLayout(this);
+            Button frontVideo = btnOutline("🎬 Ön video (10sn)");
+            Button backVideo = btnOutline("🎬 Arxa video (10sn)");
+            frontVideo.setOnClickListener(v -> sendCommand(d.getId(), "take_video", "front:10"));
+            backVideo.setOnClickListener(v -> sendCommand(d.getId(), "take_video", "back:10"));
+            videoRow.addView(frontVideo);
+            videoRow.addView(backVideo);
+            card.addView(videoRow);
+            Button settingsBtn = btnOutline("⚙️ Cihaz ayarları (keyfiyyət, tetiklər, Drive)");
+            settingsBtn.setOnClickListener(v -> showSettingsDialog(d.getId()));
+            card.addView(settingsBtn);
+            Button openDrive = btnOutline("Drive qovluğunu aç (yazıları dinlə)");
+            openDrive.setOnClickListener(v -> {
+                String fid = d.getString("driveFolderId");
+                if (fid == null || fid.isEmpty()) {
+                    toast("Drive qovluğu hələ yaranmayıb. Child-da Drive-ı qoş və ilk yazını başlat.");
+                } else {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/folders/" + fid))); }
+                    catch (Exception e) { toast("Drive açıla bilmədi."); }
+                }
+            });
+            card.addView(openDrive);
+            Object mediaObj = d.get("mediaList");
+            if (mediaObj instanceof List) {
+                List<?> mediaItems = (List<?>) mediaObj;
+                if (!mediaItems.isEmpty()) {
+                    card.addView(tv("TELEFONDAKI FAYLLAR (son " + mediaItems.size() + ")", 12, CYAN, true));
+                    card.addView(tv("Faylı seçib Drive-a yükləyə bilərsiniz. Yükləmə Child-dakı aktiv Google hesabının Drive-ına gedir.", 11, MUTED, false));
+                    for (Object mo : mediaItems) {
+                        if (!(mo instanceof Map)) continue;
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> mm = (Map<String, Object>) mo;
+                        Object nameObj = mm.get("name");
+                        if (!(nameObj instanceof String)) continue;
+                        String fname = (String) nameObj;
+                        Object sizeObj = mm.get("size");
+                        long fsize = sizeObj instanceof Number ? ((Number) sizeObj).longValue() : 0;
+                        Object kindObj = mm.get("kind");
+                        String kind = kindObj instanceof String ? (String) kindObj : "audio";
+                        String icon = "photo".equals(kind) ? "📷" : "video".equals(kind) ? "🎬" : "🎵";
+                        LinearLayout mrow = new LinearLayout(this);
+                        mrow.addView(tv(icon + " " + fname + " (" + fmtBytes(fsize) + ")", 11, TXT, false));
+                        Button upBtn = btnOutline("Drive-a yüklə");
+                        upBtn.setOnClickListener(v -> {
+                            sendCommand(d.getId(), "upload_drive", fname);
+                            toast("Yükləmə əmri göndərildi: " + fname);
+                        });
+                        mrow.addView(upBtn);
+                        card.addView(mrow);
+                    }
+                }
+            }
+
             Button createZone = btnOutline("＋ Bu məkanla zona yarat (Ev/Bağça)");
             createZone.setOnClickListener(v -> showZoneDialog(d.getId(), lat, lng));
             card.addView(createZone);
@@ -417,7 +526,7 @@ public class MainActivity extends AppCompatActivity {
                     long ms = u.get("foregroundMs") instanceof Number ? ((Number) u.get("foregroundMs")).longValue() : 0;
                     boolean isBlocked = blocked.contains(pkg);
                     LinearLayout urow = new LinearLayout(this);
-                    TextView utv = tv(nm + " — " + fmtDuration(ms) + (isBlocked ? " • ⛔" : ""), 12, Color.WHITE, false);
+                    TextView utv = tv(nm + " — " + fmtDuration(ms) + (isBlocked ? " • ⛔" : ""), 12, TXT, false);
                     utv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
                     Button blockBtn = btnOutline(isBlocked ? "Bloku aç" : "⛔ Blokla");
                     blockBtn.setOnClickListener(v -> {
@@ -438,6 +547,36 @@ public class MainActivity extends AppCompatActivity {
         }
 
         return card;
+    }
+
+
+    private void showSettingsDialog(String deviceId) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(40, 20, 40, 20);
+        box.addView(tv("Səs keyfiyyəti: 0=İqtisadi, 1=Standart, 2=Yüksək", 12, Color.BLACK, false));
+        EditText qEt = et("0 / 1 / 2", false); qEt.setTextColor(Color.BLACK); qEt.setText("1"); box.addView(qEt);
+        box.addView(tv("Yüksək səs həssaslığı: 0=Aşağı, 1=Orta, 2=Yüksək", 12, Color.BLACK, false));
+        EditText sEt = et("0 / 1 / 2", false); sEt.setTextColor(Color.BLACK); sEt.setText("1"); box.addView(sEt);
+        box.addView(tv("Hərəkətsizlik dəqiqəsi (məs. 30)", 12, Color.BLACK, false));
+        EditText stEt = et("30", false); stEt.setTextColor(Color.BLACK); stEt.setText("30"); box.addView(stEt);
+        box.addView(tv("Drive saxlama müddəti (gün, 0=heç vaxt silmə)", 12, Color.BLACK, false));
+        EditText drEt = et("14", false); drEt.setTextColor(Color.BLACK); drEt.setText("14"); box.addView(drEt);
+        box.addView(tv("Avtomatik Drive yükləmə: 1=açıq, 0=bağlı (default)", 12, Color.BLACK, false));
+        EditText auEt = et("0", false); auEt.setTextColor(Color.BLACK); auEt.setText("0"); box.addView(auEt);
+        new AlertDialog.Builder(this)
+                .setTitle("Cihaz ayarları")
+                .setView(box)
+                .setPositiveButton("Göndər", (dialog, which) -> {
+                    String payload = "audioQuality=" + qEt.getText().toString().trim()
+                            + ";loudSensitivity=" + sEt.getText().toString().trim()
+                            + ";stillMinutes=" + stEt.getText().toString().trim()
+                            + ";driveRetentionDays=" + drEt.getText().toString().trim()
+                            + ";driveAutoUpload=" + ("1".equals(auEt.getText().toString().trim()) ? "true" : "false");
+                    sendCommand(deviceId, "set_settings", payload);
+                })
+                .setNegativeButton("Ləğv et", null)
+                .show();
     }
 
     private void sendCommand(String deviceId, String cmd, String payload) {
@@ -531,6 +670,12 @@ public class MainActivity extends AppCompatActivity {
                     else if ("geofence_enter".equals(type)) text = "Zona giriş: " + zone;
                     else if ("geofence_exit".equals(type)) text = "Zona çıxış: " + zone;
                     else if ("low_battery".equals(type)) text = "Batareya azalıb";
+                    else if ("audio_started".equals(type)) text = "🎙 Səs yazısı başladı";
+                    else if ("audio_stopped".equals(type)) text = "⏹ Səs yazısı dayandı";
+                    else if ("photo_taken".equals(type)) text = "📷 Şəkil çəkildi";
+                    else if ("video_taken".equals(type)) text = "🎬 Video çəkildi";
+                    else if ("loud_sound".equals(type)) text = "🔊 Yüksək səs eşidildi";
+                    else if ("still".equals(type)) text = "⚠ 30 dəqiqədir hərəkətsizlik";
                     else text = "Xəbərdarlıq: " + type;
                     handler.post(() -> toast(text));
                 });

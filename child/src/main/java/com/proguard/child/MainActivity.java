@@ -34,6 +34,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.Scope;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
@@ -46,10 +47,21 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class MainActivity extends AppCompatActivity {
-    private static final int INK = Color.parseColor("#071019");
-    private static final int PANEL = Color.parseColor("#102330");
-    private static final int CYAN = Color.parseColor("#35D5E5");
-    private static final int MUTED = Color.parseColor("#9DB0BC");
+    private int INK, PANEL, CYAN, MUTED, TXT, CARD_TEXT;
+
+    private void loadThemeColors() {
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (night) {
+            INK = Color.parseColor("#0B1520"); PANEL = Color.parseColor("#132636");
+            CYAN = Color.parseColor("#35D5E5"); MUTED = Color.parseColor("#9DB0BC");
+            TXT = Color.WHITE; CARD_TEXT = Color.WHITE;
+        } else {
+            INK = Color.parseColor("#F4F7FA"); PANEL = Color.parseColor("#FFFFFF");
+            CYAN = Color.parseColor("#0EA5C6"); MUTED = Color.parseColor("#5B7285");
+            TXT = Color.parseColor("#12212E"); CARD_TEXT = Color.parseColor("#12212E");
+        }
+    }
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
@@ -84,11 +96,13 @@ public class MainActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        loadThemeColors();
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
         googleClient = GoogleSignIn.getClient(this,
                 new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                         .requestIdToken(getString(R.string.default_web_client_id))
+                        .requestScopes(new Scope(DriveUploader.DRIVE_SCOPE))
                         .requestEmail().build());
         googleLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
@@ -115,7 +129,9 @@ public class MainActivity extends AppCompatActivity {
                 toast("Məkan icazəsi verilmədi.");
             }
         });
-        if (auth.getCurrentUser() != null) showPanel();
+        String savedPin = getSharedPreferences("proguard_media", MODE_PRIVATE).getString("parent_pin", "");
+        if (auth.getCurrentUser() != null && !savedPin.isEmpty()) showPinGate();
+        else if (auth.getCurrentUser() != null) showPanel();
         else showAuth();
     }
 
@@ -168,7 +184,7 @@ public class MainActivity extends AppCompatActivity {
     private void showAuth() {
         root = new LinearLayout(this);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(tv("PRO GUARD", 26, Color.WHITE, true));
+        root.addView(tv("PRO GUARD", 26, TXT, true));
         root.addView(tv("CHILD DEVICE", 12, CYAN, true));
         root.addView(tv("", 10, MUTED, false));
         EditText email = et("E-poçt", false);
@@ -203,12 +219,60 @@ public class MainActivity extends AppCompatActivity {
         setContent(root);
     }
 
+
+    private void showPinGate() {
+        root = new LinearLayout(this);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(tv("PRO GUARD", 24, TXT, true));
+        root.addView(tv("Valideyn PIN-i daxil et", 12, CYAN, true));
+        EditText pinEt = et("PIN (4+ rəqəm)", true);
+        pinEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        root.addView(pinEt);
+        Button openBtn = btn("Aç");
+        openBtn.setOnClickListener(v -> {
+            String saved = getSharedPreferences("proguard_media", MODE_PRIVATE).getString("parent_pin", "");
+            if (pinEt.getText().toString().equals(saved)) showPanel();
+            else toast("PIN səhvdir.");
+        });
+        root.addView(openBtn);
+        Button forgot = btnOutline("PIN-i sıfırla (hesabdan çıxış)");
+        forgot.setOnClickListener(v -> {
+            getSharedPreferences("proguard_media", MODE_PRIVATE).edit().remove("parent_pin").apply();
+            auth.signOut();
+            showAuth();
+        });
+        root.addView(forgot);
+        setContent(root);
+    }
+
+    private void showSetPinDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(40, 20, 40, 20);
+        EditText pinEt = et("Yeni PIN (4+ rəqəm)", true);
+        pinEt.setTextColor(Color.BLACK);
+        pinEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.addView(pinEt);
+        box.addView(tv("Bu PIN tətbiq açılanda soruşulacaq. Uşaq və müəllimlər ayarı dəyişə bilməyəcək.", 11, Color.DKGRAY, false));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Valideyn PIN-i təyin et")
+                .setView(box)
+                .setPositiveButton("Yadda saxla", (d, w) -> {
+                    String v = pinEt.getText().toString().trim();
+                    if (v.length() < 4) { toast("PIN ən azı 4 rəqəm olmalıdır."); return; }
+                    getSharedPreferences("proguard_media", MODE_PRIVATE).edit().putString("parent_pin", v).apply();
+                    toast("PIN yadda saxlanıldı.");
+                })
+                .setNegativeButton("Ləğv et", null)
+                .show();
+    }
+
     private void showPanel() {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) { showAuth(); return; }
         String uid = user.getUid();
         root = new LinearLayout(this);
-        root.addView(tv("PRO GUARD CHILD", 22, Color.WHITE, true));
+        root.addView(tv("PRO GUARD CHILD", 22, TXT, true));
         root.addView(tv(user.getEmail() == null ? "" : user.getEmail(), 12, MUTED, false));
         statusText = tv("Yüklənir...", 13, MUTED, false);
         root.addView(statusText);
@@ -224,7 +288,7 @@ public class MainActivity extends AppCompatActivity {
 
         locSwitch = new Switch(this);
         locSwitch.setText("Məkan paylaşımı");
-        locSwitch.setTextColor(Color.WHITE);
+        locSwitch.setTextColor(TXT);
         locSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             sharingLocation = isChecked;
             Map<String, Object> m = new HashMap<>();
@@ -268,6 +332,53 @@ public class MainActivity extends AppCompatActivity {
             catch (Exception e) { toast("Ayarlar açıla bilmədi."); }
         });
 
+        // --- Drive ---
+        root.addView(tv("GOOGLE DRIVE", 12, CYAN, true));
+        TextView driveStatus = tv(DriveUploader.hasDriveAccess(this)
+                ? "Drive qoşulub: " + String.valueOf(DriveUploader.signedInEmail(this))
+                : "Drive bağlı deyil. Yazı və şəkillər yalnız telefonda qalır.", 11, MUTED, false);
+        root.addView(driveStatus);
+        Button driveBtn = btnOutline("Google Drive-ı qoş (yazı/şəkil yükləmək üçün)");
+        driveBtn.setOnClickListener(v -> googleLauncher.launch(googleClient.getSignInIntent()));
+        root.addView(driveBtn);
+
+        // --- Media icazələri ---
+        root.addView(tv("SƏS VƏ KAMERA", 12, CYAN, true));
+        root.addView(tv("Səs yazısı və uzaqdan şəkil üçün mikrofon/kamera icazəsi ver. İcazə yoxdursa, funksiyalar işləməyəcək.", 11, MUTED, false));
+        Button micBtn = btnOutline("Mikrofon icazəsi ver");
+        micBtn.setOnClickListener(v -> {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                toast("Mikrofon icazəsi artıq var.");
+            } else {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 88);
+            }
+        });
+        root.addView(micBtn);
+        Button camBtn = btnOutline("Kamera icazəsi ver");
+        camBtn.setOnClickListener(v -> {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                toast("Kamera icazəsi artıq var.");
+            } else {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 89);
+            }
+        });
+        root.addView(camBtn);
+
+        // --- Cədvəl ---
+        root.addView(tv("AVTOMATİK YAZI CƏDVƏLİ", 12, CYAN, true));
+        root.addView(tv("Bağça saatlarında cihaz özü yazsın. Yazılar Android/media/ProGuard qovluğunda, 1 saatlıq fayllarla saxlanılır.", 11, MUTED, false));
+        android.content.SharedPreferences prefs = getSharedPreferences("proguard_media", MODE_PRIVATE);
+        Switch schedSwitch = new Switch(this);
+        schedSwitch.setText("Cədvəl üzrə avtomatik yazı");
+        schedSwitch.setTextColor(TXT);
+        schedSwitch.setChecked(prefs.getBoolean("scheduleEnabled", false));
+        schedSwitch.setOnCheckedChangeListener((b, isChecked) -> {
+            prefs.edit().putBoolean("scheduleEnabled", isChecked).apply();
+            toast(isChecked ? "Cədvəl yadda saxlanıldı (08:00–17:00). Məkan paylaşımı açıq olmalıdır." : "Cədvəl söndürüldü.");
+        });
+        root.addView(schedSwitch);
+        root.addView(tv("Cədvəl saatlarını dəyişmək üçün tətbiqi yenidən quraşdırmaq lazım deyil — Admin-dən əmr göndərilir.", 11, MUTED, false));
+
         Button adminBtn = btnOutline("Silinmədən qoruma (Cihaz Admini)");
         adminBtn.setOnClickListener(v -> {
             ComponentName cn = new ComponentName(this, ProGuardAdminReceiver.class);
@@ -288,7 +399,90 @@ public class MainActivity extends AppCompatActivity {
             catch (Exception e) { toast("Ayarlar açıla bilmədi."); }
         });
 
+
+        // --- Valideyn PIN və Telegram ---
+        root.addView(tv("TƏHLÜKƏSİZLİK VƏ TELEGRAM", 12, CYAN, true));
+        root.addView(tv("PIN qoysanız, tətbiq hər açılışda onu soruşacaq. Telegram tokeni adətən APK-ya GitHub Secret-dən yazılır; burada dəyişə də bilərsiniz.", 11, MUTED, false));
+        Button pinBtn = btnOutline("Valideyn PIN-i təyin et");
+        pinBtn.setOnClickListener(v -> showSetPinDialog());
+        root.addView(pinBtn);
+        EditText tgTokenEt = et("Telegram bot token (istəyə bağlı)", true);
+        tgTokenEt.setText(TelegramNotifier.getToken(this));
+        root.addView(tgTokenEt);
+        EditText tgIdsEt = et("Chat ID-lər (vergüllə, məs. 123,456)", false);
+        tgIdsEt.setText(prefs.getString("telegram_chat_ids", ""));
+        root.addView(tgIdsEt);
+        TextView tgStatus = tv(TelegramNotifier.isConfigured(this) ? "Telegram hazırdır ✓" : "Telegram hələ qurulmayıb", 11, MUTED, false);
+        root.addView(tgStatus);
+        Button tgSave = btnOutline("Telegram ayarlarını yadda saxla və test et");
+        tgSave.setOnClickListener(v -> {
+            TelegramNotifier.saveSettings(this, tgTokenEt.getText().toString(), tgIdsEt.getText().toString());
+            new Thread(() -> {
+                boolean ok = TelegramNotifier.testSend(MainActivity.this);
+                handler.post(() -> {
+                    tgStatus.setText(ok ? "Test mesajı göndərildi ✓" : "Test alınmadı — token/ID-ləri yoxla");
+                    toast(ok ? "Telegram işləyir." : "Telegram test alınmadı.");
+                });
+            }, "pg-tg-test").start();
+        });
+        root.addView(tgSave);
+
+        // --- Xəbərdarlıq seçimləri ---
+        root.addView(tv("XƏBƏRDARLIQ SEÇİMLƏRİ", 12, CYAN, true));
+        root.addView(tv("Hər xəbərdarlığı ayrıca açıb-bağlaya bilərsiniz. Yüksək səs və hərəkətsizlik yuxu saatlarında söndürülə bilər.", 11, MUTED, false));
+        addAlertSwitch(prefs, "alertSos", "SOS xəbərdarlığı", true);
+        addAlertSwitch(prefs, "alertZoneExit", "Zonadan çıxış xəbərdarlığı", true);
+        addAlertSwitch(prefs, "alertZoneEnter", "Zonaya giriş xəbərdarlığı", true);
+        addAlertSwitch(prefs, "alertLoud", "Yüksək səs xəbərdarlığı", true);
+        addAlertSwitch(prefs, "alertStill", "Hərəkətsizlik xəbərdarlığı", true);
+        addAlertSwitch(prefs, "alertBattery", "Kritik batareya xəbərdarlığı", true);
+        addAlertSwitch(prefs, "alertPhoto", "Şəkil/video hazır xəbərdarlığı", true);
+        addAlertSwitch(prefs, "alertAudio", "Səs başladı/dayandı xəbərdarlığı", true);
+        Switch driveAuto = new Switch(this);
+        driveAuto.setText("Drive-a avtomatik yüklə (default bağlı)");
+        driveAuto.setTextColor(TXT);
+        driveAuto.setChecked(prefs.getBoolean("driveAutoUpload", false));
+        driveAuto.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("driveAutoUpload", c).apply());
+        root.addView(driveAuto);
+        root.addView(tv("Avtomatik yükləmə bağlı olanda fayllar telefonda qalır, Admin-dən seçib yükləyə bilərsiniz.", 11, MUTED, false));
+
+        // --- Cədvəl saatları (əl ilə) ---
+        root.addView(tv("CƏDVƏL SAATLARI", 12, CYAN, true));
+        int startMin0 = prefs.getInt("scheduleStartMin", 8 * 60);
+        int endMin0 = prefs.getInt("scheduleEndMin", 17 * 60);
+        EditText startEt = et("Başlama saatı (məs. 08:00)", false);
+        startEt.setText(String.format("%02d:%02d", startMin0 / 60, startMin0 % 60));
+        root.addView(startEt);
+        EditText endEt = et("Bitiş saatı (məs. 17:00)", false);
+        endEt.setText(String.format("%02d:%02d", endMin0 / 60, endMin0 % 60));
+        root.addView(endEt);
+        root.addView(tv("Günlər: 1=B.e, 2=Ç.a, 3=Ç., 4=C.a, 5=C., 6=Ş., 0=B. Məs. 1,2,3,4,5 = həftə içi.", 11, MUTED, false));
+        EditText daysEt = et("Günlər (məs. 1,2,3,4,5)", false);
+        int mask0 = prefs.getInt("scheduleDaysMask", 62);
+        StringBuilder daysSb = new StringBuilder();
+        int[] dayNums = {2, 3, 4, 5, 6, 7, 1};
+        for (int i = 0; i < 7; i++) {
+            int bit = 1 << (dayNums[i] - 1 == 0 ? 0 : dayNums[i] - 1);
+            // bits: Sun=1,Mon=2,Tue=4,Wed=8,Thu=16,Fri=32,Sat=64
+            int b = (dayNums[i] == 1) ? 1 : (1 << (dayNums[i] - 1));
+            if ((mask0 & b) != 0) { if (daysSb.length() > 0) daysSb.append(","); daysSb.append(dayNums[i] == 1 ? 0 : dayNums[i] - 1); }
+        }
+        daysEt.setText(daysSb.toString());
+        root.addView(daysEt);
+        Button schedSave = btnOutline("Cədvəli yadda saxla");
+        schedSave.setOnClickListener(v -> {
+            try {
+                int sm = parseHM(startEt.getText().toString());
+                int em = parseHM(endEt.getText().toString());
+                int mask = parseDays(daysEt.getText().toString());
+                prefs.edit().putInt("scheduleStartMin", sm).putInt("scheduleEndMin", em).putInt("scheduleDaysMask", mask).apply();
+                toast("Cədvəl yadda saxlanıldı.");
+            } catch (Exception e) { toast("Saat formatı yanlışdır. Məs. 08:00"); }
+        });
+        root.addView(schedSave);
+
         Button logout = btnOutline("Çıxış");
+
         logout.setOnClickListener(v -> {
             stopService(new Intent(this, LocationService.class));
             handler.removeCallbacks(heartbeat);
@@ -308,7 +502,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(usageBtn);
         root.addView(adminBtn);
         root.addView(locSettingsBtn);
-        root.addView(tv("Məxfilik: məkan xidməti görünən bildirişlə işləyir, paylaşımı istənilən vaxt söndürə bilərsən. Gizli kamera/mikrofon yoxdur.", 11, MUTED, false));
+        root.addView(tv("Məxfilik: məkan və səs yazısı xidmətləri görünən bildirişlə işləyir. Yazı başlayanda Android mikrofon indikatoru görünür; paylaşımı istənilən vaxt söndürə bilərsən.", 11, MUTED, false));
         root.addView(logout);
         setContent(root);
 
@@ -331,6 +525,35 @@ public class MainActivity extends AppCompatActivity {
         });
         handler.removeCallbacks(heartbeat);
         handler.post(heartbeat);
+    }
+
+
+    private int parseHM(String s) {
+        String[] p = s.trim().split(":");
+        int h = Integer.parseInt(p[0].trim());
+        int m = p.length > 1 ? Integer.parseInt(p[1].trim()) : 0;
+        return h * 60 + m;
+    }
+
+    private int parseDays(String s) {
+        int mask = 0;
+        for (String part : s.split("[,;\\s]+")) {
+            String v = part.trim();
+            if (v.isEmpty()) continue;
+            int d = Integer.parseInt(v); // 0=Sun,1=Mon..6=Sat
+            int bit = (d == 0) ? 1 : (1 << d);
+            mask |= bit;
+        }
+        return mask;
+    }
+
+    private void addAlertSwitch(android.content.SharedPreferences prefs, String key, String label, boolean def) {
+        Switch sw = new Switch(this);
+        sw.setText(label);
+        sw.setTextColor(TXT);
+        sw.setChecked(prefs.getBoolean(key, def));
+        sw.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(key, c).apply());
+        root.addView(sw);
     }
 
     private void pair(String code) {

@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">#35D5E5</item>
-        <item name="colorPrimaryDark">#102330</item>
-        <item name="colorAccent">#35D5E5</item>
-        <item name="android:windowBackground">#071019</item>
+        <item name="colorPrimary">#0EA5C6</item>
+        <item name="colorPrimaryDark">#0B2A3A</item>
+        <item name="colorAccent">#0EA5C6</item>
+        <item name="android:windowBackground">@color/pg_bg</item>
+        <item name="android:statusBarColor">#0B2A3A</item>
+        <item name="android:navigationBarColor">@color/pg_bg</item>
     </style>
+    <color name="pg_bg">#F4F7FA</color>
+    <color name="pg_panel">#FFFFFF</color>
+    <color name="pg_text">#12212E</color>
+    <color name="pg_muted">#5B7285</color>
+    <color name="pg_accent">#0EA5C6</color>
+    <color name="pg_danger">#D92D20</color>
 </resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pg_bg">#0B1520</color>
+    <color name="pg_panel">#132636</color>
+    <color name="pg_text">#EAF2F8</color>
+    <color name="pg_muted">#9DB0BC</color>
+    <color name="pg_accent">#35D5E5</color>
+    <color name="pg_danger">#FF5A4E</color>
+</resources>

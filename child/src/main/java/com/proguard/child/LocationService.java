@@ -1,21 +1,34 @@
 package com.proguard.child;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.location.Location;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.media.RingtoneManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationCallback;
@@ -31,22 +44,61 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Görünən foreground xidməti: məkan + batareya + statistikanı Firestore-a göndərir,
- * valideynin locate/ring/block əmrlərini icra edir, zona giriş/çıxışını yoxlayır.
+ * Görünən foreground xidmət: məkan + batareya + statistika + səs yazısı +
+ * avtomatik tetiklər (yüksək səs, zona çıxışı, kritik batareya, hərəkətsizlik) +
+ * uzaqdan şəkil və əmrlər. Yazılar Android/media/ProGuard, şəkillər Android/media/ProGuard
+ * qovluğunda qalır və Drive-a yüklənir.
  */
 public class LocationService extends Service {
     private static final String CHANNEL = "proguard_location";
+    private static final String MEDIA_CHANNEL = "proguard_media";
     private static final int NOTIFICATION_ID = 4102;
+    private static final int MEDIA_NOTIFICATION_ID = 4103;
+    private static final long SEGMENT_MS = 60L * 1000L;
+    private static final long HOURLY_MS = 60L * 60 * 1000L;
+    private static final int LOUD_THRESHOLD = 22000;
+    private static final long STILL_THRESHOLD_MS = 30L * 60 * 1000L;
+    private static final String PREFS = "proguard_media";
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FusedLocationProviderClient fused;
     private LocationCallback callback;
     private String uid;
     private boolean running = false;
     private long lastUsageSent = 0;
+    private long lastMovementMs = 0;
+    private double lastLat = 0, lastLng = 0;
+    private boolean stillAlertSent = false;
+    private boolean lowBatteryAlertSent = false;
+    private final Set<String> zoneInside = new HashSet<>();
+
+    // Media yazısı vəziyyəti
+    private MediaRecorder recorder;
+    private Uri currentAudioUri;
+    private File currentTempFile;
+    private long segmentStartMs = 0;
+    private long hourStartMs = 0;
+    private boolean audioActive = false;
+    private long audioStartedAt = 0;
+    private String audioFileName = null;
+    private boolean loudAlertSentThisHour = false;
+    private final Object mediaLock = new Object();
+    private volatile boolean recorderRunning = false;
+    private volatile boolean stopRequested = false;
 
     private final Runnable pollCommands = new Runnable() {
         @Override public void run() {
@@ -73,11 +125,45 @@ public class LocationService extends Service {
         }
     };
 
+    private final Runnable segmentLoop = new Runnable() {
+        @Override public void run() {
+            if (recorderRunning) rollSegment();
+            handler.postDelayed(this, SEGMENT_MS);
+        }
+    };
+
+    private final Runnable driveLoop = new Runnable() {
+        @Override public void run() {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            boolean autoUpload = p.getBoolean("driveAutoUpload", false);
+            if (autoUpload && DriveUploader.hasDriveAccess(LocationService.this)) {
+                DriveUploader.uploadPending(LocationService.this);
+            }
+            handler.postDelayed(this, 5 * 60 * 1000L);
+        }
+    };
+
+    private final Runnable mediaLoop = new Runnable() {
+        @Override public void run() {
+            if (uid != null) pushMediaList();
+            handler.postDelayed(this, 5 * 60 * 1000L);
+        }
+    };
+
+    private final Runnable loudLoop = new Runnable() {
+        @Override public void run() {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            if (p.getBoolean("alertLoud", true) && recorderRunning && !stopRequested) checkLoudness();
+            handler.postDelayed(this, 5000);
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null) {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Pro Guard məkan paylaşımı", NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel(MEDIA_CHANNEL, "Pro Guard səs yazısı", NotificationManager.IMPORTANCE_LOW));
         }
         Notification notification = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
@@ -89,6 +175,8 @@ public class LocationService extends Service {
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         else startForeground(NOTIFICATION_ID, notification);
         fused = LocationServices.getFusedLocationProviderClient(this);
+        lastMovementMs = System.currentTimeMillis();
+        try { MediaRepo.cleanupCache(this); } catch (Exception ignored) {}
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -105,9 +193,18 @@ public class LocationService extends Service {
             running = true;
             handler.post(pollCommands);
             handler.postDelayed(usageLoop, 60000);
+            handler.postDelayed(segmentLoop, SEGMENT_MS);
+            handler.postDelayed(driveLoop, 60000);
+            handler.postDelayed(mediaLoop, 90000);
+            handler.postDelayed(loudLoop, 10000);
+            handler.postDelayed(this::checkStillness, 60000);
+            handler.postDelayed(this::checkBatteryTrigger, 120000);
+            handler.postDelayed(this::checkSchedule, 30000);
         }
         return START_STICKY;
     }
+
+    // ---------- Məkan ----------
 
     private void startUpdates() {
         if (callback != null) return;
@@ -149,9 +246,20 @@ public class LocationService extends Service {
     }
 
     private void pushLocation(Location loc) {
+        double lat = loc.getLatitude(), lng = loc.getLongitude();
+        long now = System.currentTimeMillis();
+        if (lastLat != 0 || lastLng != 0) {
+            double d = haversine(lat, lng, lastLat, lastLng);
+            if (d > 25) {
+                lastMovementMs = now;
+                stillAlertSent = false;
+            }
+        }
+        lastLat = lat; lastLng = lng;
+
         Map<String, Object> data = new HashMap<>();
-        data.put("latitude", loc.getLatitude());
-        data.put("longitude", loc.getLongitude());
+        data.put("latitude", lat);
+        data.put("longitude", lng);
         data.put("accuracyMeters", (double) loc.getAccuracy());
         data.put("locationUpdatedAt", Timestamp.now());
         data.put("lastSeen", Timestamp.now());
@@ -174,15 +282,15 @@ public class LocationService extends Service {
         }
         FirebaseFirestore.getInstance().collection("devices").document(uid).update(data);
         Map<String, Object> hist = new HashMap<>();
-        hist.put("lat", loc.getLatitude());
-        hist.put("lng", loc.getLongitude());
+        hist.put("lat", lat);
+        hist.put("lng", lng);
         hist.put("ts", Timestamp.now());
         FirebaseFirestore.getInstance().collection("devices").document(uid).collection("history").add(hist);
-        checkGeofences(loc.getLatitude(), loc.getLongitude());
+        checkGeofences(lat, lng);
     }
 
-    private java.util.List<Map<String, Object>> jsonToList(JSONArray arr) {
-        java.util.List<Map<String, Object>> out = new java.util.ArrayList<>();
+    private List<Map<String, Object>> jsonToList(JSONArray arr) {
+        List<Map<String, Object>> out = new ArrayList<>();
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
@@ -213,9 +321,9 @@ public class LocationService extends Service {
         FirebaseFirestore.getInstance().collection("devices").document(uid).get()
                 .addOnSuccessListener(doc -> {
                     Object zonesObj = doc.get("zones");
-                    if (!(zonesObj instanceof java.util.List)) return;
+                    if (!(zonesObj instanceof List)) return;
                     @SuppressWarnings("unchecked")
-                    java.util.List<Map<String, Object>> zones = (java.util.List<Map<String, Object>>) zonesObj;
+                    List<Map<String, Object>> zones = (List<Map<String, Object>>) zonesObj;
                     if (zones.isEmpty()) return;
                     @SuppressWarnings("unchecked")
                     Map<String, Boolean> prev = (Map<String, Boolean>) doc.get("zoneState");
@@ -234,13 +342,42 @@ public class LocationService extends Service {
                         cur.put(zid, inside);
                         Boolean was = prev.get(zid);
                         if ((was == null && inside) || (was != null && !was && inside)) {
-                            addAlert("geofence_enter", name, zid, lat, lng);
+                            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                            if (p.getBoolean("alertZoneEnter", true)) addAlert("geofence_enter", name, zid, lat, lng);
+                            if (inside) zoneInside.add(zid); else zoneInside.remove(zid);
                         } else if (was != null && was && !inside) {
-                            addAlert("geofence_exit", name, zid, lat, lng);
+                            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                            boolean zonePush = p.getBoolean("alertZoneExit", true);
+                            int zoneMode = p.getInt("zoneMode", 0); // 0=always,1=schedule only,2=record only
+                            boolean inSchedule = isInSchedule(p);
+                            if (zonePush && zoneMode != 2 && (zoneMode == 0 || inSchedule)) {
+                                addAlert("geofence_exit", name, zid, lat, lng);
+                            }
+                            zoneInside.remove(zid);
+                            if (p.getBoolean("triggerZoneExitRecord", true)) {
+                                triggerQuickRecording("zone_exit");
+                            }
                         }
                     }
                     FirebaseFirestore.getInstance().collection("devices").document(uid).update("zoneState", cur);
                 });
+    }
+
+    private boolean isInSchedule(SharedPreferences p) {
+        try {
+            if (!p.getBoolean("scheduleEnabled", false)) return false;
+            int startMin = p.getInt("scheduleStartMin", 8 * 60);
+            int endMin = p.getInt("scheduleEndMin", 17 * 60);
+            int daysMask = p.getInt("scheduleDaysMask", 62); // Mon-Fri bits
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            int dow = cal.get(java.util.Calendar.DAY_OF_WEEK); // 1=Sun
+            int bit = (dow == 1) ? 1 : (dow == 7 ? 64 : (1 << (dow - 1)));
+            // dow: Sun=1, Mon=2, Tue=3, Wed=4, Thu=5, Fri=6, Sat=7 -> bits: Sun=1,Mon=2,Tue=4,Wed=8,Thu=16,Fri=32,Sat=64
+            int mapBit = (dow == 1) ? 1 : (1 << (dow - 1));
+            if ((daysMask & mapBit) == 0) return false;
+            int nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+            return nowMin >= startMin && nowMin < endMin;
+        } catch (Exception e) { return false; }
     }
 
     private void addAlert(String type, String zone, String zoneId, double lat, double lng) {
@@ -252,6 +389,26 @@ public class LocationService extends Service {
         a.put("lng", lng);
         a.put("ts", Timestamp.now());
         FirebaseFirestore.getInstance().collection("devices").document(uid).collection("alerts").add(a);
+        // Telegram xəbərdarlığı (seçimli)
+        try {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            boolean enabled = true;
+            String text = null;
+            switch (type) {
+                case "sos": enabled = p.getBoolean("alertSos", true); text = "🆘 SOS! Uşaq təcili yardım istəyir. Məkan: " + lat + "," + lng; break;
+                case "geofence_exit": enabled = p.getBoolean("alertZoneExit", true); text = "🚪 Zona çıxışı: " + zone + " (" + lat + "," + lng + ")"; break;
+                case "geofence_enter": enabled = p.getBoolean("alertZoneEnter", true); text = "🏠 Zona girişi: " + zone; break;
+                case "low_battery": enabled = p.getBoolean("alertBattery", true); text = "🔋 Batareya kritik həddədir"; break;
+                case "loud_sound": enabled = p.getBoolean("alertLoud", true); text = "🔊 Yüksək səs eşidildi"; break;
+                case "still": enabled = p.getBoolean("alertStill", true); text = "⚠ Hərəkətsizlik aşkarlandı"; break;
+                case "photo_taken": enabled = p.getBoolean("alertPhoto", true); text = "📷 Şəkil çəkildi"; break;
+                case "video_taken": enabled = p.getBoolean("alertPhoto", true); text = "🎬 Video çəkildi"; break;
+                case "audio_started": enabled = p.getBoolean("alertAudio", true); text = "🎙 Səs yazısı başladı"; break;
+                case "audio_stopped": enabled = p.getBoolean("alertAudio", true); text = "⏹ Səs yazısı dayandı"; break;
+                default: break;
+            }
+            if (enabled && text != null) TelegramNotifier.sendAsync(this, text);
+        } catch (Exception ignored) {}
     }
 
     private double haversine(double lat1, double lng1, double lat2, double lng2) {
@@ -261,6 +418,347 @@ public class LocationService extends Service {
         double a = Math.pow(Math.sin(dphi / 2), 2) + Math.cos(p1) * Math.cos(p2) * Math.pow(Math.sin(dl / 2), 2);
         return 2 * r * Math.asin(Math.sqrt(a));
     }
+
+    // ---------- Avtomatik tetiklər ----------
+
+    private void checkStillness() {
+        try {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            if (!p.getBoolean("alertStill", true)) {
+                handler.postDelayed(this::checkStillness, 60000);
+                return;
+            }
+            long threshold = p.getLong("stillMinutes", 30) * 60 * 1000L;
+            if (threshold <= 0) threshold = STILL_THRESHOLD_MS;
+            boolean activeHoursOnly = p.getBoolean("stillActiveOnly", true);
+            boolean inActive = !activeHoursOnly || isInSchedule(p) || !p.getBoolean("scheduleEnabled", false);
+            if (uid != null && lastLat != 0 && inActive && System.currentTimeMillis() - lastMovementMs > threshold && !stillAlertSent) {
+                stillAlertSent = true;
+                addAlert("still", "", "", lastLat, lastLng);
+            }
+        } catch (Exception ignored) {}
+        handler.postDelayed(this::checkStillness, 60000);
+    }
+
+    private void checkBatteryTrigger() {
+        try {
+            int b = batteryPct();
+            if (b >= 0 && b <= 15 && !isCharging() && !lowBatteryAlertSent) {
+                lowBatteryAlertSent = true;
+                addAlert("low_battery", "", "", lastLat, lastLng);
+            } else if (b > 20) {
+                lowBatteryAlertSent = false;
+            }
+        } catch (Exception ignored) {}
+        handler.postDelayed(this::checkBatteryTrigger, 120000);
+    }
+
+    private void checkSchedule() {
+        try {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            if (!p.getBoolean("scheduleEnabled", false)) {
+                handler.postDelayed(this::checkSchedule, 60000);
+                return;
+            }
+            int startMin = p.getInt("scheduleStartMin", 8 * 60);
+            int endMin = p.getInt("scheduleEndMin", 17 * 60);
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            int nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+            boolean should = nowMin >= startMin && nowMin < endMin;
+            if (should && !recorderRunning && !audioActive) {
+                startRecordingInternal("schedule");
+            } else if (!should && recorderRunning && audioActive) {
+                stopRecordingInternal("schedule_end");
+            }
+        } catch (Exception ignored) {}
+        handler.postDelayed(this::checkSchedule, 60000);
+    }
+
+    private void checkLoudness() {
+        try {
+            if (recorder == null || !recorderRunning) return;
+            int amp = 0;
+            try { amp = recorder.getMaxAmplitude(); } catch (Exception ignored) {}
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            int sens = p.getInt("loudSensitivity", 1); // 0=low,1=medium,2=high
+            int thr = sens == 0 ? 26000 : sens == 2 ? 16000 : LOUD_THRESHOLD;
+            if (amp >= thr && !loudAlertSentThisHour) {
+                loudAlertSentThisHour = true;
+                addAlert("loud_sound", "", "", lastLat, lastLng);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void triggerQuickRecording(String reason) {
+        // Qısa sürətli yazı: yalnız yerli saxlama (bulud olmadan 10 dəq)
+        if (recorderRunning) return;
+        startRecordingInternal(reason);
+        handler.postDelayed(() -> {
+            if (recorderRunning) stopRecordingInternal(reason + "_end");
+        }, 10 * 60 * 1000L);
+    }
+
+    // ---------- Səs yazısı (1 saatlıq fayllar, 1 dəqiqəlik seqmentlər) ----------
+
+    private boolean hasMicPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startRecordingInternal(String reason) {
+        synchronized (mediaLock) {
+            if (recorderRunning) return;
+            if (!hasMicPermission()) {
+                updateMediaStatus("Mikrofon icazəsi yoxdur");
+                return;
+            }
+            stopRequested = false;
+            hourStartMs = System.currentTimeMillis();
+            segmentStartMs = hourStartMs;
+            loudAlertSentThisHour = false;
+            audioStartedAt = hourStartMs;
+            audioActive = true;
+            audioFileName = null;
+            try {
+                startSegmentInternal();
+            } catch (Exception e) {
+                audioActive = false;
+                updateMediaStatus("Yazı başladıla bilmədi: " + e.getMessage());
+                return;
+            }
+            showMediaNotification();
+            updateMediaStatus("recording");
+            try {
+                Map<String, Object> a = new HashMap<>();
+                a.put("type", "audio_started");
+                a.put("ts", Timestamp.now());
+                FirebaseFirestore.getInstance().collection("devices").document(uid).collection("alerts").add(a);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void startSegmentInternal() throws Exception {
+        long now = System.currentTimeMillis();
+        long hourElapsed = now - hourStartMs;
+        int hourIndex = (int) (hourElapsed / HOURLY_MS);
+        String datePart = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(hourStartMs));
+        String timePart = new SimpleDateFormat("HHmmss", Locale.US).format(new Date(now));
+        String baseName = "proguard_" + datePart + "_" + timePart;
+        if (audioFileName == null) {
+            audioFileName = baseName + "_h" + hourIndex + ".m4a";
+        }
+        currentTempFile = new File(getCacheDir(), baseName + ".m4a.tmp");
+        if (currentTempFile.exists()) currentTempFile.delete();
+        currentTempFile.createNewFile();
+
+        recorder = new MediaRecorder();
+        recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+        recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+        recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+        recorder.setAudioSamplingRate(16000);
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int quality = p.getInt("audioQuality", 1); // 0=economy,1=standard,2=high
+        int bitrate = quality == 0 ? 32000 : quality == 2 ? 128000 : 64000;
+        recorder.setAudioEncodingBitRate(bitrate);
+        recorder.setOutputFile(currentTempFile.getAbsolutePath());
+        recorder.prepare();
+        recorder.start();
+        recorderRunning = true;
+        segmentStartMs = now;
+    }
+
+    private void rollSegment() {
+        synchronized (mediaLock) {
+            if (!recorderRunning || stopRequested) return;
+            long now = System.currentTimeMillis();
+            if (now - segmentStartMs < SEGMENT_MS) return;
+            try {
+                stopRecorderInternal();
+                if (stopRequested) return;
+                // Seqmenti MediaStore-a köçür (saatlıq fayl kimi yenilənir)
+                if (currentTempFile != null && currentTempFile.exists() && currentTempFile.length() > 0) {
+                    String name = audioFileName != null ? audioFileName :
+                            "proguard_" + new SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(new Date()) + ".m4a";
+                    try {
+                        Uri uri = MediaRepo.importAudioFromFile(this, currentTempFile, name);
+                        try { currentTempFile.delete(); } catch (Exception ignored) {}
+                        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                        if (p.getBoolean("driveAutoUpload", false)) DriveUploader.uploadPending(this);
+                    } catch (Exception ignored) {}
+                }
+                long hourElapsed = now - hourStartMs;
+                if (hourElapsed >= HOURLY_MS) {
+                    // Yeni saatlıq fayl başlayır
+                    hourStartMs = now;
+                    loudAlertSentThisHour = false;
+                    audioFileName = null;
+                }
+                startSegmentInternal();
+            } catch (Exception e) {
+                recorderRunning = false;
+                updateMediaStatus("Yazı xətası: " + e.getMessage());
+            }
+        }
+    }
+
+    private void stopRecorderInternal() {
+        try {
+            if (recorder != null) {
+                try { recorder.stop(); } catch (Exception ignored) {}
+                try { recorder.reset(); } catch (Exception ignored) {}
+                try { recorder.release(); } catch (Exception ignored) {}
+                recorder = null;
+            }
+        } catch (Exception ignored) {}
+        recorderRunning = false;
+    }
+
+    private void stopRecordingInternal(String reason) {
+        synchronized (mediaLock) {
+            if (!audioActive && !recorderRunning) return;
+            stopRequested = true;
+            try { stopRecorderInternal(); } catch (Exception ignored) {}
+            if (currentTempFile != null && currentTempFile.exists() && currentTempFile.length() > 0) {
+                String name = audioFileName != null ? audioFileName :
+                        "proguard_" + new SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(new Date()) + ".m4a";
+                try {
+                    MediaRepo.importAudioFromFile(this, currentTempFile, name);
+                    try { currentTempFile.delete(); } catch (Exception ignored) {}
+                } catch (Exception ignored) {}
+            }
+            audioActive = false;
+            audioFileName = null;
+            hideMediaNotification();
+            updateMediaStatus("stopped");
+            try {
+                Map<String, Object> a = new HashMap<>();
+                a.put("type", "audio_stopped");
+                a.put("ts", Timestamp.now());
+                FirebaseFirestore.getInstance().collection("devices").document(uid).collection("alerts").add(a);
+                SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                if (p.getBoolean("alertAudio", true)) TelegramNotifier.sendAsync(this, "⏹ Səs yazısı dayandı");
+            } catch (Exception ignored) {}
+            SharedPreferences p2 = getSharedPreferences(PREFS, MODE_PRIVATE);
+            if (p2.getBoolean("driveAutoUpload", false)) DriveUploader.uploadPending(this);
+        }
+    }
+
+    private void updateMediaStatus(String status) {
+        try {
+            if (uid == null) return;
+            Map<String, Object> m = new HashMap<>();
+            m.put("audioStatus", status);
+            m.put("audioUpdatedAt", Timestamp.now());
+            if ("recording".equals(status)) {
+                m.put("audioStartedAt", Timestamp.now());
+                if (audioFileName != null) m.put("audioFileName", audioFileName);
+            }
+            FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+        } catch (Exception ignored) {}
+    }
+
+    private void showMediaNotification() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            Notification n = new NotificationCompat.Builder(this, MEDIA_CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_menu_call)
+                    .setContentTitle("Pro Guard — səs yazısı aktivdir")
+                    .setContentText("Yazı telefonun Android/media/ProGuard qovluğunda saxlanılır. Dayandırmaq üçün tətbiqi aç.")
+                    .setOngoing(true)
+                    .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                    .build();
+            nm.notify(MEDIA_NOTIFICATION_ID, n);
+        } catch (Exception ignored) {}
+    }
+
+    private void hideMediaNotification() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(MEDIA_NOTIFICATION_ID);
+        } catch (Exception ignored) {}
+    }
+
+    // ---------- Şəkil ----------
+
+    private boolean hasCameraPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void capturePhotoInternal(String which) {
+        if (!hasCameraPermission()) {
+            updateMediaStatus("Kamera icazəsi yoxdur");
+            return;
+        }
+        boolean front = "front".equals(which);
+        CameraHelper.capture(this, front, new CameraHelper.Callback() {
+            @Override public void onPhoto(byte[] jpeg) {
+                try {
+                    String name = "proguard_photo_" + new SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(new Date()) + (front ? "_front" : "_back") + ".jpg";
+                    File tmp = new File(getCacheDir(), name);
+                    try (FileOutputStream fos = new FileOutputStream(tmp)) { fos.write(jpeg); }
+                    Uri uri = MediaRepo.importImageFromFile(LocationService.this, tmp, name);
+                    try { tmp.delete(); } catch (Exception ignored) {}
+                    if (uid != null) {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("lastPhotoFile", name);
+                        m.put("lastPhotoAt", Timestamp.now());
+                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                        Map<String, Object> a = new HashMap<>();
+                        a.put("type", "photo_taken");
+                        a.put("ts", Timestamp.now());
+                        FirebaseFirestore.getInstance().collection("devices").document(uid).collection("alerts").add(a);
+                    }
+                    SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                    if (p.getBoolean("alertPhoto", true)) TelegramNotifier.sendAsync(LocationService.this, "📷 Şəkil çəkildi: " + name);
+                    if (p.getBoolean("driveAutoUpload", false)) DriveUploader.uploadPending(LocationService.this);
+                } catch (Exception e) {
+                    updateMediaStatus("Şəkil saxlanmadı: " + e.getMessage());
+                }
+            }
+            @Override public void onError(String message) {
+                updateMediaStatus("Şəkil xətası: " + message);
+            }
+        });
+    }
+
+    private void captureVideoInternal(String which, int seconds) {
+        if (!hasCameraPermission()) {
+            updateMediaStatus("Kamera icazəsi yoxdur");
+            return;
+        }
+        boolean front = "front".equals(which);
+        CameraHelper.captureVideo(this, front, seconds, new CameraHelper.VideoCallback() {
+            @Override public void onVideo(byte[] mp4) {
+                try {
+                    String name = "proguard_video_" + new SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(new Date()) + (front ? "_front" : "_back") + ".mp4";
+                    File tmp = new File(getCacheDir(), name);
+                    try (FileOutputStream fos = new FileOutputStream(tmp)) { fos.write(mp4); }
+                    Uri uri = MediaRepo.importVideoFromFile(LocationService.this, tmp, name);
+                    try { tmp.delete(); } catch (Exception ignored) {}
+                    if (uid != null) {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("lastVideoFile", name);
+                        m.put("lastVideoAt", Timestamp.now());
+                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                        Map<String, Object> a = new HashMap<>();
+                        a.put("type", "video_taken");
+                        a.put("ts", Timestamp.now());
+                        FirebaseFirestore.getInstance().collection("devices").document(uid).collection("alerts").add(a);
+                    }
+                    SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                    if (p.getBoolean("alertPhoto", true)) TelegramNotifier.sendAsync(LocationService.this, "🎬 Video çəkildi: " + name);
+                    if (p.getBoolean("driveAutoUpload", false)) DriveUploader.uploadPending(LocationService.this);
+                } catch (Exception e) {
+                    updateMediaStatus("Video saxlanmadı: " + e.getMessage());
+                }
+            }
+            @Override public void onError(String message) {
+                updateMediaStatus("Video xətası: " + message);
+            }
+        });
+    }
+
+    // ---------- Əmrlər ----------
 
     private void handleCommand(String cmd, String payload) {
         switch (cmd) {
@@ -273,8 +771,8 @@ public class LocationService extends Service {
                 break;
             case "ring":
                 try {
-                    android.media.Ringtone rt = android.media.RingtoneManager.getRingtone(this,
-                            android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE));
+                    android.media.Ringtone rt = RingtoneManager.getRingtone(this,
+                            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
                     if (rt != null) {
                         rt.play();
                         handler.postDelayed(() -> { try { rt.stop(); } catch (Exception ignored) {} }, 8000);
@@ -287,6 +785,88 @@ public class LocationService extends Service {
             case "unblock":
                 if (!payload.isEmpty()) applyBlock(payload, false);
                 break;
+            case "start_audio":
+                startRecordingInternal("remote");
+                break;
+            case "stop_audio":
+                stopRecordingInternal("remote");
+                break;
+            case "take_photo":
+                capturePhotoInternal(payload == null ? "" : payload.trim());
+                break;
+            case "take_video": {
+                String p = payload == null ? "" : payload.trim();
+                String which = "back";
+                int secs = 10;
+                if (!p.isEmpty()) {
+                    String[] parts = p.split(":");
+                    if (parts.length > 0 && !parts[0].isEmpty()) which = parts[0].trim();
+                    if (parts.length > 1) {
+                        try { secs = Integer.parseInt(parts[1].trim()); } catch (Exception ignored) {}
+                    }
+                }
+                captureVideoInternal(which, secs);
+                break;
+            }
+            case "upload_drive": {
+                String fname = payload == null ? "" : payload.trim();
+                if (!fname.isEmpty()) {
+                    // Tək faylı yüklə (Admin-dən seçilən)
+                    new Thread(() -> {
+                        try {
+                            if (!DriveUploader.hasDriveAccess(LocationService.this)) return;
+                            // Audio, şəkil və videonu axtar
+                            java.util.List<MediaRepo.MediaItem> all = new java.util.ArrayList<>();
+                            all.addAll(MediaRepo.listMedia(LocationService.this, 0));
+                            all.addAll(MediaRepo.listMedia(LocationService.this, 1));
+                            all.addAll(MediaRepo.listMedia(LocationService.this, 2));
+                            for (MediaRepo.MediaItem item : all) {
+                                if (fname.equals(item.name)) {
+                                    String mime = item.name.toLowerCase().endsWith(".jpg") ? MediaRepo.imageMimeFor(item.name)
+                                            : item.name.toLowerCase().endsWith(".mp4") ? MediaRepo.videoMimeFor(item.name)
+                                            : MediaRepo.audioMimeFor(item.name);
+                                    String id = DriveUploader.uploadMediaUri(LocationService.this, item.uri, item.name, mime);
+                                    if (uid != null) {
+                                        Map<String, Object> m = new HashMap<>();
+                                        m.put("lastDriveFile", item.name);
+                                        m.put("lastDriveId", id);
+                                        m.put("lastDriveAt", Timestamp.now());
+                                        String fid = null;
+                                        try { fid = DriveUploader.getFolderId(LocationService.this); } catch (Exception ignored) {}
+                                        if (fid != null) m.put("driveFolderId", fid);
+                                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                                    }
+                                    break;
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    }, "proguard-drive-one").start();
+                } else {
+                    DriveUploader.uploadPending(this);
+                }
+                break;
+            }
+            case "set_settings": {
+                // payload: key=value;key=value
+                try {
+                    SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+                    if (payload != null && !payload.isEmpty()) {
+                        for (String pair : payload.split(";")) {
+                            String[] kv = pair.split("=", 2);
+                            if (kv.length != 2) continue;
+                            String k = kv[0].trim();
+                            String v = kv[1].trim();
+                            if ("true".equals(v) || "false".equals(v)) e.putBoolean(k, Boolean.parseBoolean(v));
+                            else {
+                                try { e.putInt(k, Integer.parseInt(v)); }
+                                catch (Exception ex) { try { e.putLong(k, Long.parseLong(v)); } catch (Exception ex2) { e.putString(k, v); } }
+                            }
+                        }
+                    }
+                    e.apply();
+                } catch (Exception ignored) {}
+                break;
+            }
         }
     }
 
@@ -301,8 +881,43 @@ public class LocationService extends Service {
         } catch (Exception ignored) {}
     }
 
+
+    /** Telefonda olan son media fayllarının siyahısını Admin üçün Firestore-a yazır. */
+    private void pushMediaList() {
+        new Thread(() -> {
+            try {
+                if (uid == null) return;
+                List<MediaRepo.MediaItem> all = new ArrayList<>();
+                all.addAll(MediaRepo.listMedia(LocationService.this, 0));
+                all.addAll(MediaRepo.listMedia(LocationService.this, 1));
+                all.addAll(MediaRepo.listMedia(LocationService.this, 2));
+                // Ən yenilər başda olsun (dateAdded DESC)
+                all.sort((a, b) -> Long.compare(b.dateAddedSec, a.dateAddedSec));
+                List<Map<String, Object>> items = new ArrayList<>();
+                int limit = Math.min(all.size(), 30);
+                for (int i = 0; i < limit; i++) {
+                    MediaRepo.MediaItem it = all.get(i);
+                    if (it.name == null) continue;
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("name", it.name);
+                    m.put("size", it.size);
+                    m.put("dateAdded", it.dateAddedSec);
+                    String lower = it.name.toLowerCase(Locale.US);
+                    m.put("kind", lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") ? "photo"
+                            : lower.endsWith(".mp4") ? "video" : "audio");
+                    items.add(m);
+                }
+                Map<String, Object> data = new HashMap<>();
+                data.put("mediaList", items);
+                data.put("mediaListUpdatedAt", Timestamp.now());
+                FirebaseFirestore.getInstance().collection("devices").document(uid).update(data);
+            } catch (Exception ignored) {}
+        }, "proguard-medialist").start();
+    }
+
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        try { synchronized (mediaLock) { stopRequested = true; stopRecorderInternal(); } } catch (Exception ignored) {}
         if (callback != null && fused != null) fused.removeLocationUpdates(callback);
         running = false;
         super.onDestroy();
