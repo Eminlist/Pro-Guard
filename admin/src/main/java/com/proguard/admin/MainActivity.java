@@ -1,1 +1,1 @@
-RESTORED_CONTENT_PLACEHOLDER_WILL_REPLACE
+$(cat /workspace/artifacts/MainActivity_fixed.java)
