@@ -1,1 +1,1 @@
-$(cat /tmp/MainActivity.java)
+PLACEHOLDER
