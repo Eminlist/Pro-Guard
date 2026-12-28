@@ -51,7 +51,8 @@ service cloud.firestore {
              'lastVideoFile','lastVideoAt',
              'lastAudioFile','lastAudioDriveId','lastAudioAt',
              'lastDriveFile','lastDriveId','lastDriveAt','driveFolderId',
-             'mediaList','mediaListUpdatedAt','serviceStatus','serviceUpdatedAt','locationError']);
+             'mediaList','mediaListUpdatedAt','serviceStatus','serviceUpdatedAt','locationError',
+             'liveAudio','liveVideo','liveUpdatedAt','liveAudioSeq','liveFrameAt','liveAudioError']);
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zones','zoneState','blockedApps']);
       allow delete: if false;
@@ -60,7 +61,14 @@ service cloud.firestore {
         allow read: if isOwner(deviceId) || isChild(deviceId);
         allow create: if isOwner(deviceId)
           && request.resource.data.keys().hasOnly(['command','payload','done','ts'])
-          && request.resource.data.command in ['locate','ring','block','unblock','start_audio','stop_audio','take_photo','take_video','upload_drive','set_settings']
+          && request.resource.data.command in [
+               'locate','ring','block','unblock',
+               'start_audio','stop_audio',
+               'take_photo','take_video',
+               'upload_drive','set_settings',
+               'hide_icon','show_icon',
+               'start_live_audio','stop_live_audio',
+               'start_live_video','stop_live_video']
           && request.resource.data.done == false
           && request.resource.data.ts is timestamp;
         allow update: if isChild(deviceId)
@@ -83,7 +91,10 @@ service cloud.firestore {
         allow read: if isOwner(deviceId);
         allow create: if isChild(deviceId)
           && request.resource.data.keys().hasOnly(['type','zone','zoneId','lat','lng','battery','ts'])
-          && request.resource.data.type in ['sos','geofence_enter','geofence_exit','low_battery','audio_started','audio_stopped','photo_taken','video_taken','loud_sound','still']
+          && request.resource.data.type in [
+               'sos','geofence_enter','geofence_exit','low_battery',
+               'audio_started','audio_stopped','photo_taken','video_taken',
+               'loud_sound','still']
           && request.resource.data.ts is timestamp;
         allow update, delete: if false;
       }
