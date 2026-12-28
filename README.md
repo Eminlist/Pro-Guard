@@ -1,4 +1,4 @@
-# ProGuard 0.7.0
+# ProGuard 0.8.0
 
 Şəffaf ailə təhlükəsizliyi: Admin + Child Android tətbiqləri (Firebase).
 
@@ -17,4 +17,7 @@
 3. Authentication: Email/Password + Google
 4. `google-services.json` hər modul üçün
 
-Build: GitHub Actions → Build and Release → version `0.7.0`
+## Yeniləmə
+Tətbiq açılarkən GitHub Release-dən yeni versiya yoxlanılır.
+
+Build: GitHub Actions → **Build and Release** → version: `0.8.0`
