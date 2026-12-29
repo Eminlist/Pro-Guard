@@ -7,8 +7,8 @@ android {
         applicationId 'com.proguard.admin'
         minSdk 26
         targetSdk 34
-        versionCode 26
-        versionName '0.9.13'
+        versionCode 27
+        versionName '0.9.14'
     }
     signingConfigs {
         release {
