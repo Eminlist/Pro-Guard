@@ -1,0 +1,35 @@
+name: Firestore Rules
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: firestore-rules
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Deploy Firestore rules
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_SA:-}" ]; then
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT secret yoxdur — firestore.rules yayimlanmadi. Firebase konsolu -> Project settings -> Service accounts -> Generate new private key; JSON faylin butun mezmununu FIREBASE_SERVICE_ACCOUNT secret kimi elave et."
+            exit 0
+          fi
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          PID=$(jq -r '.project_id' "$RUNNER_TEMP/sa.json")
+          test -n "$PID" && test "$PID" != "null" || { echo "project_id tapilmadi (service account JSON duzgun deyil)"; exit 1; }
+          echo "firestore.rules -> $PID"
+          npx -y firebase-tools@latest deploy --only firestore:rules --project "$PID" --non-interactive
