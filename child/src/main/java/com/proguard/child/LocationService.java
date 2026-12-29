@@ -485,6 +485,7 @@ public class LocationService extends Service {
                 case "low_battery": enabled = p.getBoolean("alertBattery", true); text = "🔋 Batareya kritik həddədir"; break;
                 case "loud_sound": enabled = p.getBoolean("alertLoud", true); text = "🔊 Yüksək səs eşidildi"; break;
                 case "still": enabled = p.getBoolean("alertStill", true); text = "⚠ Hərəkətsizlik aşkarlandı"; break;
+                case "data_warn": enabled = true; text = "📶 Mobil data aylıq limitin 90%-nə çatdı. Qalan günlər üçün qənaət lazımdır."; break;
                 case "photo_taken": enabled = p.getBoolean("alertPhoto", true); text = "📷 Şəkil çəkildi"; break;
                 case "video_taken": enabled = p.getBoolean("alertPhoto", true); text = "🎬 Video çəkildi"; break;
                 case "audio_started": enabled = p.getBoolean("alertAudio", true); text = "🎙 Səs yazısı başladı"; break;
@@ -1112,11 +1113,13 @@ public class LocationService extends Service {
         new Thread(() -> {
             try {
                 if (!DriveUploader.hasDriveAccess(this)) return;
+                if (!DataMeter.canUploadNow(this, false)) return; // Wi-Fi gözlə / aylıq limit
                 java.util.Set<String> done = DriveUploader.uploadedNames(this);
                 int sent = 0;
                 for (MediaRepo.MediaItem item : MediaRepo.listCameraGallery(this)) {
                     if (item.name == null || done.contains(item.name) || sent >= 5) continue;
                     String id = DriveUploader.uploadMediaUri(this, item.uri, item.name, MediaRepo.imageMimeFor(item.name));
+                    DataMeter.recordBytes(this, item.size);
                     DriveUploader.remember(this, item.name);
                     DriveUploader.noteUpload(this, item.name, id, "photo");
                     sent++;
@@ -1370,7 +1373,28 @@ public class LocationService extends Service {
 
     private void statusHeartbeat() {
         writeServiceStatus(deviceAdminOn() ? "Administrator aktiv. Xidmət işləyir." : "Administrator yoxdur. Xidmət işləyir.", null);
+        pushDataUsage();
         handler.postDelayed(this::statusHeartbeat, 45000);
+    }
+
+    /** Aylıq mobil-data istifadəsini Admin-də göstərmək üçün cihaz sənədinə yazır + limit xəbərdarlığı. */
+    private void pushDataUsage() {
+        try {
+            if (uid == null) return;
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            long used = DataMeter.usedBytes(this);
+            Map<String, Object> m = new HashMap<>();
+            m.put("dataMonth", DataMeter.currentMonth());
+            m.put("dataUsedMB", Math.round(used / (1024.0 * 1024.0)));
+            m.put("dataCapMB", p.getInt("dataCapMB", DataMeter.DEFAULT_CAP_MB));
+            m.put("uploadWifiOnly", p.getBoolean("uploadWifiOnly", true));
+            m.put("netWifi", DataMeter.isWifi(this));
+            FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+            if (DataMeter.shouldWarn(this)) {
+                DataMeter.markWarned(this);
+                addAlert("data_warn", "", "", lastLat, lastLng);
+            }
+        } catch (Exception ignored) {}
     }
 
     private LiveStreamer live() {

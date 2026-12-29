@@ -17,10 +17,18 @@ public class MapView extends View {
     private JSONArray history;
     private JSONArray zones;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private float downX, downY, lastX, lastY;
     private boolean moved = false;
-    private final java.util.Map<Long, Bitmap> tileCache = new java.util.HashMap<>();
-    private final java.util.concurrent.ExecutorService exec = java.util.concurrent.Executors.newFixedThreadPool(6);
+    private static final int TILE_CACHE_MAX = 256;
+    // Access-order LRU: ən köhnə kafel çıxarılır (hamısını birdən silmir → zoom/pan donmur).
+    private final java.util.LinkedHashMap<Long, Bitmap> tileCache =
+            new java.util.LinkedHashMap<Long, Bitmap>(16, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(java.util.Map.Entry<Long, Bitmap> eldest) {
+                    return size() > TILE_CACHE_MAX;
+                }
+            };
+    private final java.util.concurrent.ExecutorService exec = java.util.concurrent.Executors.newFixedThreadPool(4);
     private final java.util.Set<Long> inflight = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
     public interface OnZonePickListener { void onZonePicked(double lat, double lng); }
     private OnZonePickListener zonePickListener;
@@ -67,18 +75,24 @@ public class MapView extends View {
         return new float[]{(float) (p[0] - c[0] + getWidth() / 2.0), (float) (p[1] - c[1] + getHeight() / 2.0)};
     }
 
+    private Bitmap cachedTile(long key) {
+        synchronized (tileCache) { return tileCache.get(key); }
+    }
+
     private Bitmap getTile(long key, int tx, int ty) {
-        Bitmap b = tileCache.get(key);
+        Bitmap b = cachedTile(key);
         if (b != null) return b;
         if (!inflight.add(key)) return null;
         final int z = zoom;
         exec.execute(() -> {
             try {
+                BitmapFactory.Options opt = new BitmapFactory.Options();
+                opt.inPreferredConfig = Bitmap.Config.RGB_565; // yarıya qədər az yaddaş, daha az donma
                 java.io.File dir = new java.io.File(getContext().getCacheDir(), "tiles");
                 if (!dir.exists()) dir.mkdirs();
                 java.io.File f = new java.io.File(dir, z + "_" + tx + "_" + ty + ".png");
                 Bitmap bmp = null;
-                if (f.exists() && f.length() > 80) bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
+                if (f.exists() && f.length() > 80) bmp = BitmapFactory.decodeFile(f.getAbsolutePath(), opt);
                 if (bmp == null) {
                     String host = "abcd".charAt(((tx % 4) + 4) % 4) + ".basemaps.cartocdn.com";
                     java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
@@ -94,7 +108,7 @@ public class MapView extends View {
                     in.close();
                     conn.disconnect();
                     byte[] raw = bos.toByteArray();
-                    bmp = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+                    bmp = BitmapFactory.decodeByteArray(raw, 0, raw.length, opt);
                     if (bmp != null) {
                         java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
                         fos.write(raw);
@@ -103,8 +117,7 @@ public class MapView extends View {
                 }
                 if (bmp != null) {
                     synchronized (tileCache) {
-                        if (tileCache.size() > 160) tileCache.clear();
-                        tileCache.put(key, bmp);
+                        tileCache.put(key, bmp); // LRU özü köhnəni çıxarır, hamısını silmir
                     }
                     postInvalidate();
                 }
@@ -136,8 +149,33 @@ public class MapView extends View {
                 Bitmap b = getTile(key, wtx, ty);
                 float left = (float) (tx * 256.0 - c[0] + getWidth() / 2.0);
                 float top = (float) (ty * 256.0 - c[1] + getHeight() / 2.0);
-                if (b != null) canvas.drawBitmap(b, left, top, null);
-                else {
+                if (b != null) {
+                    canvas.drawBitmap(b, left, top, null);
+                    continue;
+                }
+                // Kafel hələ gəlməyib: üst zoom-dakı kafeli böyüdüb göster (qara ekran olmasın).
+                boolean drawn = false;
+                for (int d = 1; d <= 2 && !drawn; d++) {
+                    int az = zoom - d;
+                    if (az < 0) break;
+                    int span = 1 << d;
+                    int amax = 1 << az;
+                    int atx = ((wtx >> d) % amax + amax) % amax;
+                    int aty = ty >> d;
+                    if (aty < 0 || aty >= amax) continue;
+                    long akey = ((long) az << 40) | ((long) atx << 20) | aty;
+                    Bitmap ab = cachedTile(akey);
+                    if (ab != null && !ab.isRecycled()) {
+                        int sub = 256 / span;
+                        int sx = (wtx & (span - 1)) * sub;
+                        int sy = (ty & (span - 1)) * sub;
+                        Rect src = new Rect(sx, sy, sx + sub, sy + sub);
+                        RectF dst = new RectF(left, top, left + 256, top + 256);
+                        canvas.drawBitmap(ab, src, dst, tilePaint);
+                        drawn = true;
+                    }
+                }
+                if (!drawn) {
                     paint.setColor(Color.parseColor("#111A2B"));
                     canvas.drawRect(left, top, left + 256, top + 256, paint);
                 }
