@@ -41,6 +41,9 @@ final class AdminPages {
             box.addView(btn(a, "Ayar blokunu aç", () -> a.sendCommand(id, "unblock_settings", "")));
             box.addView(btn(a, "İkonu gizlət", () -> a.sendCommand(id, "hide_icon", "")));
             box.addView(btn(a, "İkonu göstər", () -> a.sendCommand(id, "show_icon", "")));
+            box.addView(btn(a, "Child-ı aç", () -> a.sendCommand(id, "open_app", "")));
+            box.addView(btn(a, "Bildirişi sakit et", () -> a.sendCommand(id, "quiet_notification", "")));
+            box.addView(btn(a, "Bildirişi göstər", () -> a.sendCommand(id, "show_notification", "")));
             box.addView(btn(a, "Qalereyaya bax", () -> a.sendCommand(id, "sync_gallery", "")));
             dialog(a, "Əmrlər", box);
         });

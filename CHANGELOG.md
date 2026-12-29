@@ -1,9 +1,9 @@
-## 0.9.23
-- Admin ikonu ayardan gizlənir. Açmaq üçün zəngdə adi rəqəm yığılır, ulduz və diyez yoxdur.
-- Video saniyəsi ayarda yazılan rəqəmdən götürülür.
+## 0.9.24
+- Child bildirişi Admin-dən sakit edilir. Tam silinmir, yoxsa məkan və yazı dayanır.
+- Admin-dən Child-ı aç əmri ikonu qaytarır və uşağın telefonunda proqramı açır.
 <!--ru-->
-- Иконка Admin скрывается. Открытие обычным номером в звонилке, без * и #.
+- Уведомление Child можно сделать тихим. Полностью убрать нельзя.
 <!--tr-->
-- Admin simgesi gizlenir. Açmak için aramada düz rakam yazılır, yıldız ve diyez yoktur.
+- Child bildirimi Admin'den sessize alınır. Tamamen silinmez.
 <!--en-->
-- Admin icon hides from settings. Open it by dialing a plain number, with no star or hash.
+- The Child notification can be silenced from Admin. It cannot be removed completely.

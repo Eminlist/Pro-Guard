@@ -66,6 +66,7 @@ import java.util.Set;
  */
 public class LocationService extends Service {
     private static final String CHANNEL = "proguard_location";
+    private static final String QUIET_CHANNEL = "proguard_quiet";
     private static final String MEDIA_CHANNEL = "proguard_media";
     private static final int NOTIFICATION_ID = 4102;
     private static final int MEDIA_NOTIFICATION_ID = 4103;
@@ -169,26 +170,49 @@ public class LocationService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null) {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Pro Guard məkan paylaşımı", NotificationManager.IMPORTANCE_LOW));
+            NotificationChannel quiet = new NotificationChannel(QUIET_CHANNEL, "Pro Guard", NotificationManager.IMPORTANCE_MIN);
+            quiet.setShowBadge(false);
+            quiet.setSound(null, null);
+            quiet.enableVibration(false);
+            nm.createNotificationChannel(quiet);
             nm.createNotificationChannel(new NotificationChannel(MEDIA_CHANNEL, "Pro Guard səs yazısı", NotificationManager.IMPORTANCE_LOW));
         }
-        Intent open = new Intent(this, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        android.app.PendingIntent openPi = android.app.PendingIntent.getActivity(this, 7, open,
-                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                .setContentTitle("Pro Guard — məkan paylaşımı aktivdir")
-                .setContentText("Məkan valideyn hesabına göndərilir. Açmaq üçün bura bas.")
-                .setContentIntent(openPi)
-                .setOngoing(true)
-                .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                .build();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
-        else startForeground(NOTIFICATION_ID, notification);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, statusNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+        else startForeground(NOTIFICATION_ID, statusNotification());
         fused = LocationServices.getFusedLocationProviderClient(this);
         lastMovementMs = System.currentTimeMillis();
         try { MediaRepo.cleanupCache(this); } catch (Exception ignored) {}
         try { MediaRepo.shelterAudio(this); } catch (Exception ignored) {}
+    }
+
+    private Notification statusNotification() {
+        boolean quiet = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("quietNotification", false);
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        android.app.PendingIntent openPi = android.app.PendingIntent.getActivity(this, 7, open,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, quiet ? QUIET_CHANNEL : CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setOngoing(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setContentIntent(openPi)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE);
+        if (quiet) {
+            b.setContentTitle("\u200b");
+            b.setPriority(NotificationCompat.PRIORITY_MIN);
+        } else {
+            b.setContentTitle("Pro Guard — məkan paylaşımı aktivdir");
+            b.setContentText("Məkan valideyn hesabına göndərilir. Açmaq üçün bura bas.");
+        }
+        return b.build();
+    }
+
+    private void refreshStatusNotification() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NOTIFICATION_ID, statusNotification());
+        } catch (Exception ignored) {}
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -674,6 +698,7 @@ public class LocationService extends Service {
     }
 
     private void showMediaNotification() {
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("quietNotification", false)) return;
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm == null) return;
@@ -833,6 +858,26 @@ public class LocationService extends Service {
             case "show_icon":
                 IconHider.setHidden(this, false);
                 writeServiceStatus("İkon göstərildi", null);
+                break;
+            case "open_app":
+                IconHider.setHidden(this, false);
+                try {
+                    Intent open = new Intent(this, MainActivity.class);
+                    open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    startActivity(open);
+                } catch (Exception ignored) {}
+                writeServiceStatus("Proqram açıldı", null);
+                break;
+            case "quiet_notification":
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("quietNotification", true).apply();
+                refreshStatusNotification();
+                hideMediaNotification();
+                writeServiceStatus("Bildiriş sakitdir", null);
+                break;
+            case "show_notification":
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("quietNotification", false).apply();
+                refreshStatusNotification();
+                writeServiceStatus("Bildiriş görsənir", null);
                 break;
             case "start_audio":
                 startRecordingInternal("remote");
