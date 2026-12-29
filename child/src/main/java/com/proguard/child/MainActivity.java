@@ -754,7 +754,6 @@ public class MainActivity extends AppCompatActivity {
         StringBuilder daysSb = new StringBuilder();
         int[] dayNums = {2, 3, 4, 5, 6, 7, 1};
         for (int i = 0; i < 7; i++) {
-            int bit = 1 << (dayNums[i] - 1 == 0 ? 0 : dayNums[i] - 1);
             // bits: Sun=1,Mon=2,Tue=4,Wed=8,Thu=16,Fri=32,Sat=64
             int b = (dayNums[i] == 1) ? 1 : (1 << (dayNums[i] - 1));
             if ((mask0 & b) != 0) { if (daysSb.length() > 0) daysSb.append(","); daysSb.append(dayNums[i] == 1 ? 0 : dayNums[i] - 1); }

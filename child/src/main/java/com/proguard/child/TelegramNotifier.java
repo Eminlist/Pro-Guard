@@ -71,9 +71,10 @@ public final class TelegramNotifier {
         new Thread(() -> send(app, text), "proguard-telegram").start();
     }
 
-    public static void send(Context ctx, String text) {
+    public static boolean send(Context ctx, String text) {
         String token = getToken(ctx);
-        if (TextUtils.isEmpty(token)) return;
+        if (TextUtils.isEmpty(token)) return false;
+        boolean anyOk = false;
         for (String chatId : getChatIds(ctx)) {
             try {
                 String body = "chat_id=" + java.net.URLEncoder.encode(chatId, "UTF-8")
@@ -89,17 +90,19 @@ public final class TelegramNotifier {
                 try (OutputStream out = conn.getOutputStream()) {
                     out.write(body.getBytes(StandardCharsets.UTF_8));
                 }
-                conn.getResponseCode();
+                int code = conn.getResponseCode();
                 conn.disconnect();
+                if (code == 200) anyOk = true;
             } catch (Exception ignored) {}
         }
+        return anyOk;
     }
 
     public static boolean testSend(Context ctx) {
         if (!isConfigured(ctx)) return false;
         final boolean[] ok = {false};
         Thread t = new Thread(() -> {
-            try { send(ctx, "ProGuard: Telegram xəbərdarlığı işləyir ✓"); ok[0] = true; }
+            try { ok[0] = send(ctx, "ProGuard: Telegram xəbərdarlığı işləyir ✓"); }
             catch (Exception ignored) {}
         });
         t.start();

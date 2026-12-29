@@ -83,6 +83,8 @@ public class LocationService extends Service {
     private LiveStreamer live;
     private boolean running = false;
     private long lastUsageSent = 0;
+    private long lastHistoryMs = 0;
+    private static final long HISTORY_MIN_INTERVAL_MS = 60L * 1000L;
     private long lastMovementMs = 0;
     private double lastLat = 0, lastLng = 0;
     private boolean stillAlertSent = false;
@@ -340,11 +342,15 @@ public class LocationService extends Service {
         FirebaseFirestore.getInstance().collection("devices").document(uid).update(data)
                 .addOnFailureListener(e -> writeServiceStatus(null, "Məkan göndərilə bilmədi: " + e.getMessage()))
                 .addOnSuccessListener(r -> { if (lastError != null) { lastError = null; writeServiceStatus("Xidmət işləyir", null); } });
-        Map<String, Object> hist = new HashMap<>();
-        hist.put("lat", lat);
-        hist.put("lng", lng);
-        hist.put("ts", Timestamp.now());
-        FirebaseFirestore.getInstance().collection("devices").document(uid).collection("history").add(hist);
+        // Tarixçə ən çox 60s-də bir yazılır — alt-kolleksiyanın sonsuz böyüməsinin və xərcin qarşısını alır.
+        if (now - lastHistoryMs >= HISTORY_MIN_INTERVAL_MS) {
+            lastHistoryMs = now;
+            Map<String, Object> hist = new HashMap<>();
+            hist.put("lat", lat);
+            hist.put("lng", lng);
+            hist.put("ts", Timestamp.now());
+            FirebaseFirestore.getInstance().collection("devices").document(uid).collection("history").add(hist);
+        }
         checkGeofences(lat, lng);
     }
 
@@ -519,11 +525,7 @@ public class LocationService extends Service {
                 handler.postDelayed(this::checkSchedule, 60000);
                 return;
             }
-            int startMin = p.getInt("scheduleStartMin", 8 * 60);
-            int endMin = p.getInt("scheduleEndMin", 17 * 60);
-            java.util.Calendar cal = java.util.Calendar.getInstance();
-            int nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
-            boolean should = nowMin >= startMin && nowMin < endMin;
+            boolean should = isInSchedule(p); // saat aralığı + seçilmiş günlər (scheduleDaysMask)
             if (should && !recorderRunning && !audioActive) {
                 startRecordingInternal("schedule");
             } else if (!should && recorderRunning && audioActive) {
@@ -1190,10 +1192,12 @@ public class LocationService extends Service {
         } catch (Exception ignored) {}
     }
 
-    /** 60 saniyədə bir məcburi məkan (hərəkət olmasa da). */
+    /** Fused onLocationResult onsuz da 30s-də bir məkan göndərir; bu, yalnız uzun fasilə
+     *  üçün ehtiyat nəbzdir. Hər 5 dəqiqə bir — HIGH_ACCURACY çağırışını ikiqat batareya
+     *  sərfindən qoruyur. */
     private void forcedLocationLoop() {
         forceLocationPush("periodic");
-        handler.postDelayed(this::forcedLocationLoop, 60000);
+        handler.postDelayed(this::forcedLocationLoop, 5 * 60 * 1000L);
     }
 
     private void forceLocationPush(String reason) {
