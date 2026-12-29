@@ -1,9 +1,10 @@
-## 0.9.24
-- Child bildirişi Admin-dən sakit edilir. Tam silinmir, yoxsa məkan və yazı dayanır.
-- Admin-dən Child-ı aç əmri ikonu qaytarır və uşağın telefonunda proqramı açır.
+## 0.9.25
+- Əmr uşağa dərhal gedir və cavabı göstərir. Yalnız «göndərildi» yazılmır.
+- Canlı şəkil fayl həqiqətən yüklənəndən sonra açılır.
+- Əmr, məlumat və ayar xəritənin üstündə yox, ayrı səhifədədir.
 <!--ru-->
-- Уведомление Child можно сделать тихим. Полностью убрать нельзя.
+- Команда доходит сразу и показывает ответ.
 <!--tr-->
-- Child bildirimi Admin'den sessize alınır. Tamamen silinmez.
+- Komut hemen gider ve cevabı gösterir.
 <!--en-->
-- The Child notification can be silenced from Admin. It cannot be removed completely.
+- Commands arrive immediately and show the reply. Menus are separate from the map.

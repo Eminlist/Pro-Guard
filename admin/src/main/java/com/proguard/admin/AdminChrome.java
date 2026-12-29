@@ -49,6 +49,7 @@ final class AdminChrome {
         FrameLayout root = new FrameLayout(a);
         root.setBackgroundColor(MainActivity.OLIVE_DEEP);
         a.map = new MapView(a);
+        a.map.setElevation(0f);
         root.addView(a.map, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout top = new LinearLayout(a);
@@ -91,6 +92,7 @@ final class AdminChrome {
         a.devicePill.setOnClickListener(v -> a.cycleDevice());
         chipRow.addView(a.devicePill);
         top.addView(chipRow);
+        top.setElevation(a.dp(6));
         root.addView(top, top());
 
         LinearLayout bottom = new LinearLayout(a);
@@ -110,6 +112,7 @@ final class AdminChrome {
         nav.addView(navItem(a, "Marşrut", () -> AdminPages.route(a)));
         nav.addView(navItem(a, "Fayllar", () -> AdminPages.files(a)));
         bottom.addView(nav);
+        bottom.setElevation(a.dp(8));
         FrameLayout.LayoutParams bot = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bot.gravity = Gravity.BOTTOM;
         root.addView(bottom, bot);

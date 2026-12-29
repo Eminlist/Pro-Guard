@@ -158,12 +158,23 @@ public final class LiveStreamer {
                     .setContentType(mime)
                     .setCustomMetadata("ts", String.valueOf(System.currentTimeMillis()))
                     .build();
-            ref.putBytes(data, meta);
-            Map<String, Object> m = new HashMap<>();
-            m.put("liveUpdatedAt", Timestamp.now());
-            if (name.startsWith("audio")) m.put("liveAudioSeq", ++audioSeq);
-            else m.put("liveFrameAt", Timestamp.now());
-            FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+            ref.putBytes(data, meta)
+                    .addOnSuccessListener(task -> {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("liveUpdatedAt", Timestamp.now());
+                        if (name.startsWith("audio")) m.put("liveAudioSeq", ++audioSeq);
+                        else m.put("liveFrameAt", Timestamp.now());
+                        m.put("locationError", "");
+                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                    })
+                    .addOnFailureListener(e -> {
+                        Map<String, Object> m = new HashMap<>();
+                        String msg = e.getMessage() == null ? "" : e.getMessage();
+                        m.put("locationError", msg.toLowerCase().contains("permission") || msg.contains("403")
+                                ? "Canlı getmədi. Storage Rules yayınlanmayıb."
+                                : "Canlı getmədi: " + msg);
+                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                    });
         } catch (Exception ignored) {}
     }
 

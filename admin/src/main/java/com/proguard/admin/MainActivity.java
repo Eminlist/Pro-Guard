@@ -251,7 +251,23 @@ public class MainActivity extends AppCompatActivity {
         m.put("done", false);
         m.put("ts", Timestamp.now());
         db.collection("devices").document(deviceId).collection("commands").add(m)
-                .addOnSuccessListener(r -> toast("Əmr göndərildi"))
+                .addOnSuccessListener(r -> {
+                    final boolean[] answered = {false};
+                    final ListenerRegistration[] hold = new ListenerRegistration[1];
+                    hold[0] = r.addSnapshotListener((snap, err) -> {
+                        if (answered[0] || snap == null || !Boolean.TRUE.equals(snap.getBoolean("done"))) return;
+                        answered[0] = true;
+                        String res = snap.getString("result");
+                        toast(res == null || res.isEmpty() ? "Uşaq əmri aldı" : res);
+                        if (hold[0] != null) hold[0].remove();
+                    });
+                    handler.postDelayed(() -> {
+                        if (answered[0]) return;
+                        answered[0] = true;
+                        if (hold[0] != null) hold[0].remove();
+                        toast("Uşaq cavab vermədi. Child açıq və internetdə olmalıdır.");
+                    }, 12000);
+                })
                 .addOnFailureListener(e -> {
             String err = msgOf(e);
             if (err != null && err.contains("PERMISSION_DENIED")) {

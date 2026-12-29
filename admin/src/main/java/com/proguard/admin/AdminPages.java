@@ -45,7 +45,7 @@ final class AdminPages {
             box.addView(btn(a, "Bildirişi sakit et", () -> a.sendCommand(id, "quiet_notification", "")));
             box.addView(btn(a, "Bildirişi göstər", () -> a.sendCommand(id, "show_notification", "")));
             box.addView(btn(a, "Qalereyaya bax", () -> a.sendCommand(id, "sync_gallery", "")));
-            dialog(a, "Əmrlər", box);
+            showPage(a, "Əmrlər", box);
         });
     }
 
@@ -79,7 +79,7 @@ final class AdminPages {
             addUsage(a, d, box);
             box.addView(btn(a, "Bu telefonu siyahıdan çıxart", () -> removeDevice(a, d.getId(), d.getString("childName"))));
             box.addView(btn(a, "Çıxış", a::logout));
-            dialog(a, "Məlumat", box);
+            showPage(a, "Məlumat", box);
         });
     }
 
@@ -120,7 +120,7 @@ final class AdminPages {
             box.addView(btn(a, "Uzaqlaşdır", () -> { if (a.map != null) a.map.zoomOut(); }));
             box.addView(btn(a, "Cihaza qayıt", () -> { a.cameraLocked = false; a.bindSelected(); }));
             box.addView(info(a, "Xəritədə uzun bas — yeni zona."));
-            dialog(a, "Marşrut", box);
+            showPage(a, "Marşrut", box);
         });
     }
 
@@ -189,23 +189,23 @@ final class AdminPages {
         box.addView(info(a, "Qalereya özü Drive-a getsin?"));
         box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, gallery, chosen, "qalereya"));
         box.addView(chosen);
-        new AlertDialog.Builder(a).setTitle("Ayarlar").setView(scroll(a, box))
-                .setPositiveButton("Göndər", (d, w) -> {
-                    String audio = audioDays.getText().toString().trim();
-                    String payload = "audioQuality=" + quality[0]
-                            + ";loudSensitivity=" + sens[0]
-                            + addNum("stillMinutes", still.getText().toString())
-                            + addNum("driveRetentionDays", days.getText().toString())
-                            + addNum("audioDeleteDays", audio)
-                            + ";audioMonthDelete=" + (audio.isEmpty() || "0".equals(audio) ? "false" : "true")
-                            + addNum("videoSeconds", video.getText().toString())
-                            + addText("scheduleStart", start.getText().toString())
-                            + addText("scheduleEnd", end.getText().toString())
-                            + addText("blockApp", block.getText().toString())
-                            + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false")
-                            + ";galleryAuto=" + (gallery[0] == 1 ? "true" : "false");
-                    a.sendCommand(deviceId, "set_settings", payload);
-                }).setNegativeButton("Ləğv", null).show();
+        box.addView(btn(a, "Göndər", () -> {
+            String audio = audioDays.getText().toString().trim();
+            String payload = "audioQuality=" + quality[0]
+                    + ";loudSensitivity=" + sens[0]
+                    + addNum("stillMinutes", still.getText().toString())
+                    + addNum("driveRetentionDays", days.getText().toString())
+                    + addNum("audioDeleteDays", audio)
+                    + ";audioMonthDelete=" + (audio.isEmpty() || "0".equals(audio) ? "false" : "true")
+                    + addNum("videoSeconds", video.getText().toString())
+                    + addText("scheduleStart", start.getText().toString())
+                    + addText("scheduleEnd", end.getText().toString())
+                    + addText("blockApp", block.getText().toString())
+                    + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false")
+                    + ";galleryAuto=" + (gallery[0] == 1 ? "true" : "false");
+            a.sendCommand(deviceId, "set_settings", payload);
+        }));
+        showPage(a, "Ayarlar", box);
     }
 
     private static String addNum(String key, String raw) {
@@ -282,12 +282,51 @@ final class AdminPages {
 
     private static Button btn(MainActivity a, String text, Runnable action) {
         Button b = new Button(a);
-        b.setText(text); b.setAllCaps(false); b.setTextColor(MainActivity.INK);
-        b.setBackground(a.round(MainActivity.GOLD, a.dp(12)));
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+        b.setTextColor(android.graphics.Color.parseColor("#1C2414"));
+        b.setTextSize(16);
+        b.setBackgroundColor(android.graphics.Color.WHITE);
+        b.setPadding(a.dp(18), a.dp(16), a.dp(18), a.dp(16));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = a.dp(8); b.setLayoutParams(lp);
+        lp.bottomMargin = a.dp(1);
+        b.setLayoutParams(lp);
         b.setOnClickListener(v -> action.run());
         return b;
+    }
+
+    private static void showPage(MainActivity a, String title, View content) {
+        LinearLayout root = new LinearLayout(a);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(android.graphics.Color.parseColor("#F4F1E8"));
+        LinearLayout bar = new LinearLayout(a);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(MainActivity.OLIVE);
+        bar.setPadding(a.dp(8), a.dp(8), a.dp(12), a.dp(8));
+        Button back = new Button(a);
+        back.setText("Geri");
+        back.setAllCaps(false);
+        back.setTextColor(MainActivity.INK);
+        back.setBackground(a.round(MainActivity.GOLD, a.dp(12)));
+        back.setOnClickListener(v -> {
+            String email = "";
+            try {
+                if (a.auth.getCurrentUser() != null && a.auth.getCurrentUser().getEmail() != null)
+                    email = a.auth.getCurrentUser().getEmail();
+            } catch (Exception ignored) {}
+            AdminChrome.shell(a, email);
+        });
+        bar.addView(back);
+        TextView t = a.tv(title, 18, MainActivity.CREAM, true);
+        t.setPadding(a.dp(12), 0, 0, 0);
+        bar.addView(t);
+        root.addView(bar);
+        ScrollView sv = new ScrollView(a);
+        sv.addView(content);
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        a.setContentView(root);
     }
 
     private static TextView info(MainActivity a, String text) {

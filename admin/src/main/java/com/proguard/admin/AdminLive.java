@@ -26,7 +26,7 @@ final class AdminLive {
     private static ListenerRegistration reg;
     private static MediaPlayer player;
     private static Bitmap frameBmp;
-    private static int lastSeq = -1;
+    private static String lastFrameKey = "";
     private static boolean wantAudio = true;
     private static boolean closed;
 
@@ -36,6 +36,7 @@ final class AdminLive {
         closeQuiet();
         closed = false;
         lastSeq = -1;
+        lastFrameKey = "";
         wantAudio = true;
 
         FrameLayout root = new FrameLayout(a);
@@ -116,7 +117,9 @@ final class AdminLive {
             String locErr = snap.getString("locationError");
             if (locErr != null && (locErr.contains("icazə") || locErr.contains("Canlı"))) status.setText(locErr);
             Object frameAt = snap.get("liveFrameAt");
-            if (frameAt != null) {
+            String frameKey = frameAt == null ? "" : String.valueOf(frameAt);
+            if (frameAt != null && !frameKey.equals(lastFrameKey)) {
+                lastFrameKey = frameKey;
                 folder.child("frame.jpg").getBytes(1024 * 1024)
                         .addOnSuccessListener(bytes -> {
                             if (closed) return;
@@ -125,11 +128,15 @@ final class AdminLive {
                             image.setImageBitmap(bmp);
                             if (frameBmp != null && frameBmp != bmp) frameBmp.recycle();
                             frameBmp = bmp;
-                            if (status.getText() == null || !status.getText().toString().startsWith("Səs"))
-                                status.setText("Şəkil gəlir.");
+                            status.setText("Şəkil gəlir.");
                         })
                         .addOnFailureListener(e -> {
-                            if (!closed) status.setText("Şəkil açılmadı. Storage Rules-u da Publish et. " + e.getMessage());
+                            if (closed) return;
+                            String msg = e.getMessage() == null ? "" : e.getMessage();
+                            if (msg.contains("does not exist")) status.setText("Şəkil hələ gəlməyib. Bir neçə saniyə gözlə.");
+                            else if (msg.toLowerCase().contains("permission") || msg.contains("403"))
+                                status.setText("Storage Rules yayınlanmayıb. Firebase-də Publish et.");
+                            else status.setText("Şəkil açılmadı: " + msg);
                         });
             }
             Long seq = snap.getLong("liveAudioSeq");

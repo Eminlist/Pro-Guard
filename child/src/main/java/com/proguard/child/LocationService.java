@@ -103,21 +103,40 @@ public class LocationService extends Service {
     private volatile boolean recorderRunning = false;
     private volatile boolean stopRequested = false;
 
+    private final java.util.Set<String> takenCommands = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    private com.google.firebase.firestore.ListenerRegistration commandReg;
+    private String commandResult = "İcra olundu";
+
+    private void takeCommands(Iterable<com.google.firebase.firestore.DocumentSnapshot> docs) {
+        for (com.google.firebase.firestore.DocumentSnapshot doc : docs) {
+            if (Boolean.TRUE.equals(doc.getBoolean("done"))) continue;
+            if (!takenCommands.add(doc.getId())) continue;
+            String cmd = doc.getString("command");
+            String payload = doc.getString("payload");
+            commandResult = "İcra olundu";
+            if (cmd != null) handleCommand(cmd, payload == null ? "" : payload);
+            java.util.Map<String, Object> u = new java.util.HashMap<>();
+            u.put("done", true);
+            u.put("result", commandResult);
+            doc.getReference().update(u);
+        }
+    }
+
     private final Runnable pollCommands = new Runnable() {
         @Override public void run() {
             if (uid != null) {
+                if (commandReg == null) {
+                    commandReg = FirebaseFirestore.getInstance().collection("devices").document(uid)
+                            .collection("commands").whereEqualTo("done", false)
+                            .addSnapshotListener((snap, err) -> {
+                                if (snap != null) takeCommands(snap.getDocuments());
+                            });
+                }
                 FirebaseFirestore.getInstance().collection("devices").document(uid)
                         .collection("commands").whereEqualTo("done", false).get()
-                        .addOnSuccessListener(snap -> {
-                            for (DocumentSnapshot doc : snap.getDocuments()) {
-                                String cmd = doc.getString("command");
-                                String payload = doc.getString("payload");
-                                if (cmd != null) handleCommand(cmd, payload == null ? "" : payload);
-                                doc.getReference().update("done", true);
-                            }
-                        });
+                        .addOnSuccessListener(snap -> takeCommands(snap.getDocuments()));
             }
-            handler.postDelayed(this, 4000);
+            handler.postDelayed(this, 1500);
         }
     };
 
@@ -1157,6 +1176,8 @@ public class LocationService extends Service {
         try {
             if (uid == null) return;
             if (error != null) lastError = error;
+            if (error != null) commandResult = error;
+            else if (status != null) commandResult = status;
             Map<String, Object> m = new HashMap<>();
             m.put("serviceStatus", status != null ? status : "Xidmət işləyir");
             m.put("serviceUpdatedAt", Timestamp.now());
@@ -1330,6 +1351,8 @@ public class LocationService extends Service {
     }
 
     @Override public void onDestroy() {
+        try { if (commandReg != null) commandReg.remove(); } catch (Exception ignored) {}
+        commandReg = null;
         try { if (live != null) live.release(); } catch (Exception ignored) {}
         live = null;
         handler.removeCallbacksAndMessages(null);
