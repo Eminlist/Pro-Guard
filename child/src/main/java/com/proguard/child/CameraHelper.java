@@ -45,11 +45,15 @@ public final class CameraHelper {
 
     /** Qısa video klip çəkir (default 10 saniyə). */
     public static void captureVideo(Context ctx, boolean front, int seconds, VideoCallback cb) {
-        final Context app = ctx.getApplicationContext();
-        new Thread(() -> doCaptureVideo(app, front, seconds, cb), "proguard-video").start();
+        captureVideo(ctx, front, seconds, false, cb);
     }
 
-    private static void doCaptureVideo(Context ctx, boolean front, int seconds, VideoCallback cb) {
+    public static void captureVideo(Context ctx, boolean front, int seconds, boolean compact, VideoCallback cb) {
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> doCaptureVideo(app, front, seconds, compact, cb), "proguard-video").start();
+    }
+
+    private static void doCaptureVideo(Context ctx, boolean front, int seconds, boolean compact, VideoCallback cb) {
         if (seconds < 3) seconds = 3;
         if (seconds > 60) seconds = 60;
         HandlerThread thread = new HandlerThread("proguard-video-thread");
@@ -80,9 +84,15 @@ public final class CameraHelper {
                 if (sizes == null || sizes.length == 0) continue;
                 Size localBest = sizes[0];
                 long localArea = (long) localBest.getWidth() * localBest.getHeight();
+                long bestScore = Long.MAX_VALUE;
                 for (Size s : sizes) {
                     long area = (long) s.getWidth() * s.getHeight();
-                    if (area > localArea && area <= 1920L * 1080L) { localBest = s; localArea = area; }
+                    if (!compact) {
+                        if (area > localArea && area <= 1920L * 1080L) { localBest = s; localArea = area; }
+                    } else if (area <= 854L * 480L) {
+                        long score = Math.abs(area - 640L * 480L);
+                        if (score < bestScore) { localBest = s; bestScore = score; }
+                    }
                 }
                 chosenId = id;
                 best = localBest;
@@ -100,13 +110,13 @@ public final class CameraHelper {
             recorder.setVideoSource(android.media.MediaRecorder.VideoSource.SURFACE);
             recorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
             recorder.setOutputFile(outFile.getAbsolutePath());
-            recorder.setVideoEncodingBitRate(1500000);
+            recorder.setVideoEncodingBitRate(compact ? 450000 : 1500000);
             recorder.setVideoFrameRate(24);
             recorder.setVideoSize(best.getWidth(), best.getHeight());
             recorder.setVideoEncoder(android.media.MediaRecorder.VideoEncoder.H264);
             recorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
             recorder.setAudioSamplingRate(16000);
-            recorder.setAudioEncodingBitRate(64000);
+            recorder.setAudioEncodingBitRate(compact ? 32000 : 64000);
             recorder.prepare();
             final android.media.MediaRecorder finalRecorder = recorder;
             dummyTexture = new SurfaceTexture(1);

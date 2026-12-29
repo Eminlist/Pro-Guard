@@ -38,15 +38,52 @@ public final class MediaRepo {
         }
     }
 
+    /** Səs yazıları musiqi proqramına düşməsin deyə app-in öz qovluğunda saxlanılır. */
+    public static File audioDir(Context ctx) {
+        File dir = new File(ctx.getExternalFilesDir(null), "ProGuard");
+        if (!dir.exists()) dir.mkdirs();
+        writeNomedia(dir);
+        return dir;
+    }
+
+    /** Android media skaneri bu faylı görəndə qovluğu mahnı siyahısına salmır. Adı məhz .nomedia olmalıdır. */
+    public static void writeNomedia(File dir) {
+        try {
+            if (dir == null) return;
+            if (!dir.exists()) dir.mkdirs();
+            File mark = new File(dir, ".nomedia");
+            if (!mark.exists()) {
+                try (FileOutputStream out = new FileOutputStream(mark)) { out.write(new byte[0]); }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * Köhnə səs yazılarını MediaStore-dan (mahnı siyahısından) çıxarır,
+     * nüsxəni gizli qovluğa köçürür və .nomedia qoyur.
+     */
+    public static void shelterAudio(Context ctx) {
+        File dir = audioDir(ctx);
+        writeNomedia(legacyDir(ctx, true));
+        List<MediaItem> indexed = queryStore(ctx, 0, true);
+        for (MediaItem item : indexed) {
+            if (item.name == null || item.uri == null) continue;
+            File dest = new File(dir, item.name);
+            if (!dest.exists() || dest.length() == 0) {
+                try (InputStream in = openIn(ctx, item.uri); OutputStream out = new FileOutputStream(dest)) {
+                    copyStream(in, out);
+                } catch (Exception ignored) {}
+            }
+            try { ctx.getContentResolver().delete(item.uri, null, null); } catch (Exception ignored) {}
+        }
+    }
+
     public static Uri createAudio(Context ctx, String displayName) throws IOException {
-        ContentValues v = new ContentValues();
-        v.put(MediaStore.Audio.Media.DISPLAY_NAME, displayName);
-        v.put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4");
-        v.put(MediaStore.Audio.Media.RELATIVE_PATH, FOLDER_RELATIVE_PATH);
-        v.put(MediaStore.Audio.Media.IS_PENDING, 1);
-        Uri uri = ctx.getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, v);
-        if (uri == null) throw new IOException("MediaStore audio yaradıla bilmədi");
-        return uri;
+        File dest = new File(audioDir(ctx), displayName);
+        if (!dest.exists()) {
+            try (FileOutputStream out = new FileOutputStream(dest)) { out.write(new byte[0]); }
+        }
+        return Uri.fromFile(dest);
     }
 
     public static Uri createImage(Context ctx, String displayName) throws IOException {
@@ -84,6 +121,9 @@ public final class MediaRepo {
     }
 
     public static InputStream openIn(Context ctx, Uri uri) throws IOException {
+        if (uri != null && "file".equals(uri.getScheme()) && uri.getPath() != null) {
+            return new java.io.FileInputStream(uri.getPath());
+        }
         InputStream in = ctx.getContentResolver().openInputStream(uri);
         if (in == null) throw new IOException("Fayl açılmadı");
         return in;
@@ -111,8 +151,30 @@ public final class MediaRepo {
         return listMedia(ctx, audio ? 0 : 1);
     }
 
-    /** type: 0=audio, 1=image, 2=video */
+    /** type: 0=audio, 1=image, 2=video. Səs MediaStore-da deyil, gizli qovluqdadır. */
     public static List<MediaItem> listMedia(Context ctx, int type) {
+        if (type == 0) return listPrivateAudio(ctx);
+        return queryStore(ctx, type, false);
+    }
+
+    private static List<MediaItem> listPrivateAudio(Context ctx) {
+        List<MediaItem> out = new ArrayList<>();
+        File dir = audioDir(ctx);
+        File[] files = dir.listFiles();
+        if (files == null) return out;
+        for (File f : files) {
+            if (!f.isFile()) continue;
+            String n = f.getName();
+            if (n.startsWith(".")) continue;
+            String low = n.toLowerCase();
+            if (!(low.endsWith(".m4a") || low.endsWith(".mp3") || low.endsWith(".aac") || low.endsWith(".mp4"))) continue;
+            out.add(new MediaItem(Uri.fromFile(f), n, f.length(), f.lastModified() / 1000L));
+        }
+        out.sort((a, b) -> Long.compare(a.dateAddedSec, b.dateAddedSec));
+        return out;
+    }
+
+    private static List<MediaItem> queryStore(Context ctx, int type, boolean audioAll) {
         List<MediaItem> out = new ArrayList<>();
         Uri base = type == 0 ? MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
                 : type == 2 ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -123,8 +185,17 @@ public final class MediaRepo {
                 MediaStore.MediaColumns.SIZE,
                 MediaStore.MediaColumns.DATE_ADDED
         };
-        String sel = MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
-        String[] args = new String[]{"%ProGuard%"};
+        String sel;
+        String[] args;
+        if (Build.VERSION.SDK_INT >= 29) {
+            sel = audioAll
+                    ? "(" + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ? OR " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?)"
+                    : MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
+            args = audioAll ? new String[]{"%ProGuard%", "proguard_%"} : new String[]{"%ProGuard%"};
+        } else {
+            sel = MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
+            args = new String[]{"proguard_%"};
+        }
         Cursor c = null;
         try {
             c = ctx.getContentResolver().query(base, proj, sel, args, MediaStore.MediaColumns.DATE_ADDED + " ASC");
@@ -145,7 +216,13 @@ public final class MediaRepo {
     }
 
     public static void deleteItem(Context ctx, Uri uri) {
-        try { ctx.getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+        try {
+            if (uri != null && "file".equals(uri.getScheme()) && uri.getPath() != null) {
+                new File(uri.getPath()).delete();
+                return;
+            }
+            ctx.getContentResolver().delete(uri, null, null);
+        } catch (Exception ignored) {}
     }
 
     /** Keş faylını (app private) MediaStore şəklinə köçürür. */
@@ -158,14 +235,14 @@ public final class MediaRepo {
         return uri;
     }
 
-    /** Keş faylını (app private) MediaStore audio faylına köçürür. */
+    /** Səs yazısını mahnı siyahısına salmadan gizli qovluğa köçürür və .nomedia qoyur. */
     public static Uri importAudioFromFile(Context ctx, File src, String displayName) throws IOException {
-        Uri uri = createAudio(ctx, displayName);
-        try (InputStream in = new java.io.FileInputStream(src); OutputStream out = openOut(ctx, uri)) {
+        shelterAudio(ctx);
+        File dest = new File(audioDir(ctx), displayName);
+        try (InputStream in = new java.io.FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
             copyStream(in, out);
         }
-        finish(ctx, uri);
-        return uri;
+        return Uri.fromFile(dest);
     }
 
     /** Keş faylını (app private) MediaStore video faylına köçürür. */

@@ -42,6 +42,14 @@ public final class DriveUploader {
     private static final String PREFS = "proguard_drive";
     private static volatile boolean uploading = false;
 
+    static boolean beginUpload() {
+        if (uploading) return false;
+        uploading = true;
+        return true;
+    }
+
+    static void endUpload() { uploading = false; }
+
     private DriveUploader() {}
 
     public static boolean hasDriveAccess(Context ctx) {
@@ -62,7 +70,7 @@ public final class DriveUploader {
         }
     }
 
-    private static String accessToken(Context ctx) throws Exception {
+    static String accessToken(Context ctx) throws Exception {
         GoogleSignInAccount acc = GoogleSignIn.getLastSignedInAccount(ctx);
         if (acc == null || TextUtils.isEmpty(acc.getEmail())) {
             throw new IllegalStateException("Drive hesabı bağlı deyil");
@@ -136,6 +144,33 @@ public final class DriveUploader {
         return bos.toString("UTF-8");
     }
 
+    static String ensureSubfolder(Context ctx, String name) throws Exception {
+        String key = "sub_" + name;
+        String cached = null;
+        try { cached = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null); } catch (Exception ignored) {}
+        if (!TextUtils.isEmpty(cached)) return cached;
+        String token = accessToken(ctx);
+        String parent = getFolderId(ctx);
+        String q = URLEncoder.encode("mimeType='application/vnd.google-apps.folder' and name='" + name + "' and '" + parent + "' in parents and trashed=false", "UTF-8");
+        JSONObject resp = httpJson(ctx, token, "GET", "https://www.googleapis.com/drive/v3/files?q=" + q + "&fields=files(id,name)", null, null);
+        JSONArray files = resp.optJSONArray("files");
+        String id = files != null && files.length() > 0 ? files.optJSONObject(0).optString("id") : "";
+        if (TextUtils.isEmpty(id)) {
+            JSONObject meta = new JSONObject();
+            meta.put("name", name);
+            meta.put("mimeType", "application/vnd.google-apps.folder");
+            JSONArray parents = new JSONArray();
+            parents.put(parent);
+            meta.put("parents", parents);
+            JSONObject created = httpJson(ctx, token, "POST", "https://www.googleapis.com/drive/v3/files?fields=id",
+                    meta.toString().getBytes(StandardCharsets.UTF_8), "application/json");
+            id = created.optString("id");
+        }
+        if (TextUtils.isEmpty(id)) throw new IllegalStateException("Alt qovluq yaradıla bilmədi");
+        try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, id).apply(); } catch (Exception ignored) {}
+        return id;
+    }
+
     /** MediaStore faylını Drive-a yükləyir, fayl id-sini qaytarır. */
     public static String uploadMediaUri(Context ctx, Uri uri, String name, String mime) throws Exception {
         byte[] data;
@@ -147,8 +182,12 @@ public final class DriveUploader {
     }
 
     public static String uploadBytes(Context ctx, byte[] data, String name, String mime) throws Exception {
+        return uploadBytes(ctx, data, name, mime, null);
+    }
+
+    public static String uploadBytes(Context ctx, byte[] data, String name, String mime, String subfolder) throws Exception {
         String token = accessToken(ctx);
-        String folderId = getFolderId(ctx);
+        String folderId = (subfolder == null || subfolder.isEmpty()) ? getFolderId(ctx) : ensureSubfolder(ctx, subfolder);
         String boundary = "pgboundary" + UUID.randomUUID().toString().replace("-", "");
         JSONObject meta = new JSONObject();
         meta.put("name", name);
@@ -235,7 +274,7 @@ public final class DriveUploader {
         }
     }
 
-    private static Set<String> uploadedNames(Context ctx) {
+    static Set<String> uploadedNames(Context ctx) {
         Set<String> s = new HashSet<>();
         try {
             Map<String, ?> all = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getAll();
@@ -244,6 +283,8 @@ public final class DriveUploader {
         return s;
     }
 
+    static void remember(Context ctx, String name) { markUploaded(ctx, name); }
+
     private static void markUploaded(Context ctx, String name) {
         try {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -251,17 +292,23 @@ public final class DriveUploader {
         } catch (Exception ignored) {}
     }
 
-    private static void updateFirestoreAfterUpload(Context ctx, String name, String driveId, boolean audio) {
+    static void noteUpload(Context ctx, String name, String driveId, String kind) {
         try {
             if (FirebaseAuth.getInstance().getCurrentUser() == null) return;
             String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
             Map<String, Object> m = new HashMap<>();
             String fid = cachedFolderId(ctx);
             if (!TextUtils.isEmpty(fid)) m.put("driveFolderId", fid);
-            if (audio) {
+            m.put("lastDriveFile", name);
+            m.put("lastDriveId", driveId);
+            m.put("lastDriveAt", Timestamp.now());
+            if ("audio".equals(kind)) {
                 m.put("lastAudioFile", name);
                 m.put("lastAudioDriveId", driveId);
                 m.put("lastAudioAt", Timestamp.now());
+            } else if ("video".equals(kind)) {
+                m.put("lastVideoFile", name);
+                m.put("lastVideoAt", Timestamp.now());
             } else {
                 m.put("lastPhotoFile", name);
                 m.put("lastPhotoDriveId", driveId);
@@ -276,45 +323,10 @@ public final class DriveUploader {
      * Yalnız bir iş prosesi eyni anda işləyir.
      */
     public static void uploadPending(Context ctx) {
-        if (uploading) return;
-        uploading = true;
-        final Context app = ctx.getApplicationContext();
-        new Thread(() -> {
-            try {
-                if (!hasDriveAccess(app)) return;
-                Set<String> done = uploadedNames(app);
-                List<MediaRepo.MediaItem> audios = MediaRepo.listMedia(app, true);
-                for (MediaRepo.MediaItem item : audios) {
-                    if (item.size <= 0 || done.contains(item.name)) continue;
-                    try {
-                        String id = uploadMediaUri(app, item.uri, item.name, MediaRepo.audioMimeFor(item.name));
-                        markUploaded(app, item.name);
-                        updateFirestoreAfterUpload(app, item.name, id, true);
-                    } catch (Exception ignored) {}
-                }
-                List<MediaRepo.MediaItem> images = MediaRepo.listMedia(app, false);
-                for (MediaRepo.MediaItem item : images) {
-                    if (item.size <= 0 || done.contains(item.name)) continue;
-                    try {
-                        String id = uploadMediaUri(app, item.uri, item.name, MediaRepo.imageMimeFor(item.name));
-                        markUploaded(app, item.name);
-                        updateFirestoreAfterUpload(app, item.name, id, false);
-                    } catch (Exception ignored) {}
-                }
-                List<MediaRepo.MediaItem> videos = MediaRepo.listMedia(app, 2);
-                for (MediaRepo.MediaItem item : videos) {
-                    if (item.size <= 0 || done.contains(item.name)) continue;
-                    try {
-                        String id = uploadMediaUri(app, item.uri, item.name, MediaRepo.videoMimeFor(item.name));
-                        markUploaded(app, item.name);
-                        updateFirestoreAfterUpload(app, item.name, id, false);
-                    } catch (Exception ignored) {}
-                }
-                try { cleanupOldDriveFiles(app); } catch (Exception ignored) {}
-            } catch (Exception ignored) {
-            } finally {
-                uploading = false;
-            }
-        }, "proguard-drive-upload").start();
+        BackupPrep.start(ctx, false);
+    }
+
+    public static void uploadBackup(Context ctx) {
+        BackupPrep.start(ctx, true);
     }
 }

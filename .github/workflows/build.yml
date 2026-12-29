@@ -5,7 +5,7 @@ on:
       version:
         description: "Release versiyası"
         required: false
-        default: "0.9.0"
+        default: "0.9.3"
         type: string
 permissions:
   contents: write
@@ -66,10 +66,10 @@ jobs:
           tag_name: v${{ inputs.version }}
           name: ProGuard ${{ inputs.version }}
           body: |
-            ProGuard v0.9.0
+            ProGuard v0.9.3
 
-            Admin xəritə ekranı: koordinat, sürət, batareya.
-            Əmrlər, məlumat, marşrut, fayllar.
+            Məlumat arxivi: tarix, ölçü, seçim, Drive-a saxla və sil.
+            Ehtiyat nüsxə: şəkil sıxışdırması, kateqoriya qovluğu, video birləşməsi.
           draft: false
           prerelease: true
           make_latest: true

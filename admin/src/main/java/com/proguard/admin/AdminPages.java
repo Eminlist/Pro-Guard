@@ -109,26 +109,8 @@ final class AdminPages {
         });
     }
 
-    @SuppressWarnings("unchecked")
     static void files(MainActivity a) {
-        a.requireDevice(d -> {
-            LinearLayout box = sheet(a);
-            box.addView(btn(a, "Drive qovluğunu aç", () -> openDrive(a, d)));
-            Object mediaObj = d.get("mediaList");
-            if (mediaObj instanceof List && !((List<?>) mediaObj).isEmpty()) {
-                for (Object mo : (List<?>) mediaObj) {
-                    if (!(mo instanceof Map)) continue;
-                    Map<String, Object> mm = (Map<String, Object>) mo;
-                    Object nameObj = mm.get("name");
-                    if (!(nameObj instanceof String)) continue;
-                    String fname = (String) nameObj;
-                    Object sizeObj = mm.get("size");
-                    long fsize = sizeObj instanceof Number ? ((Number) sizeObj).longValue() : 0;
-                    box.addView(btn(a, fname + " · " + a.fmtBytes(fsize), () -> a.sendCommand(d.getId(), "upload_drive", fname)));
-                }
-            } else box.addView(info(a, "Fayl siyahısı hələ gəlməyib."));
-            dialog(a, "Fayllar", box);
-        });
+        a.requireDevice(d -> AdminArchive.open(a, d));
     }
 
     static void alerts(MainActivity a) {

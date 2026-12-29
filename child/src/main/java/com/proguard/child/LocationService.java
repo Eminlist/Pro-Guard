@@ -178,6 +178,7 @@ public class LocationService extends Service {
         fused = LocationServices.getFusedLocationProviderClient(this);
         lastMovementMs = System.currentTimeMillis();
         try { MediaRepo.cleanupCache(this); } catch (Exception ignored) {}
+        try { MediaRepo.shelterAudio(this); } catch (Exception ignored) {}
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -726,12 +727,16 @@ public class LocationService extends Service {
     }
 
     private void captureVideoInternal(String which, int seconds) {
+        captureVideoInternal(which, seconds, false);
+    }
+
+    private void captureVideoInternal(String which, int seconds, boolean compact) {
         if (!hasCameraPermission()) {
             updateMediaStatus("Kamera icazəsi yoxdur");
             return;
         }
         boolean front = "front".equals(which);
-        CameraHelper.captureVideo(this, front, seconds, new CameraHelper.VideoCallback() {
+        CameraHelper.captureVideo(this, front, seconds, compact, new CameraHelper.VideoCallback() {
             @Override public void onVideo(byte[] mp4) {
                 try {
                     String name = "proguard_video_" + new SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(new Date()) + (front ? "_front" : "_back") + ".mp4";
@@ -809,7 +814,8 @@ public class LocationService extends Service {
                         try { secs = Integer.parseInt(parts[1].trim()); } catch (Exception ignored) {}
                     }
                 }
-                captureVideoInternal(which, secs);
+                boolean compact = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("backupCompressVideo", false);
+                captureVideoInternal(which, secs, compact);
                 break;
             }
             case "upload_drive": {
@@ -850,6 +856,48 @@ public class LocationService extends Service {
                 }
                 break;
             }
+            case "refresh_media":
+                pushMediaList();
+                break;
+            case "delete_media": {
+                String names = payload == null ? "" : payload;
+                new Thread(() -> {
+                    try {
+                        java.util.Set<String> want = new java.util.HashSet<>();
+                        for (String n : names.split("\\|")) {
+                            if (!n.trim().isEmpty()) want.add(n.trim());
+                        }
+                        if (want.isEmpty()) return;
+                        java.util.List<MediaRepo.MediaItem> all = new java.util.ArrayList<>();
+                        all.addAll(MediaRepo.listMedia(LocationService.this, 0));
+                        all.addAll(MediaRepo.listMedia(LocationService.this, 1));
+                        all.addAll(MediaRepo.listMedia(LocationService.this, 2));
+                        for (MediaRepo.MediaItem item : all) {
+                            if (item.name != null && want.contains(item.name)) MediaRepo.deleteItem(LocationService.this, item.uri);
+                        }
+                        pushMediaList();
+                    } catch (Exception ignored) {}
+                }, "proguard-delete").start();
+                break;
+            }
+            case "backup_now": {
+                try {
+                    SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+                    if (payload != null && !payload.isEmpty()) {
+                        for (String pair : payload.split(";")) {
+                            String[] kv = pair.split("=", 2);
+                            if (kv.length != 2) continue;
+                            String k = kv[0].trim();
+                            String v = kv[1].trim();
+                            if ("true".equals(v) || "false".equals(v)) e.putBoolean(k, Boolean.parseBoolean(v));
+                            else e.putString(k, v);
+                        }
+                    }
+                    e.commit();
+                } catch (Exception ignored) {}
+                DriveUploader.uploadBackup(this);
+                break;
+            }
             case "set_settings": {
                 // payload: key=value;key=value
                 try {
@@ -867,7 +915,7 @@ public class LocationService extends Service {
                             }
                         }
                     }
-                    e.apply();
+                    e.commit();
                 } catch (Exception ignored) {}
                 break;
             }
@@ -907,8 +955,18 @@ public class LocationService extends Service {
                     m.put("size", it.size);
                     m.put("dateAdded", it.dateAddedSec);
                     String lower = it.name.toLowerCase(Locale.US);
-                    m.put("kind", lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") ? "photo"
-                            : lower.endsWith(".mp4") ? "video" : "audio");
+                    String kind = lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") ? "photo"
+                            : lower.endsWith(".mp4") ? "video" : "audio";
+                    m.put("kind", kind);
+                    String category = "audio";
+                    if ("video".equals(kind)) category = "video";
+                    else if ("photo".equals(kind)) {
+                        if (lower.contains("screen")) category = "screenshot";
+                        else if (lower.contains("unlock")) category = "unlock";
+                        else if (lower.contains("proguard_photo") || lower.contains("command")) category = "command";
+                        else category = "camera";
+                    }
+                    m.put("category", category);
                     items.add(m);
                 }
                 Map<String, Object> data = new HashMap<>();
