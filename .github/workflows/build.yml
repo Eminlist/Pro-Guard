@@ -5,7 +5,7 @@ on:
       version:
         description: "Release versiyası"
         required: false
-        default: "0.9.4"
+        default: "0.9.5"
         type: string
 permissions:
   contents: write
@@ -66,7 +66,7 @@ jobs:
           tag_name: v${{ inputs.version }}
           name: ProGuard ${{ inputs.version }}
           body: |
-            ProGuard v0.9.4
+            ProGuard v0.9.5
 
             Məlumat arxivi: tarix, ölçü, seçim, Drive-a saxla və sil.
             Ehtiyat nüsxə: şəkil sıxışdırması, kateqoriya qovluğu, video birləşməsi.

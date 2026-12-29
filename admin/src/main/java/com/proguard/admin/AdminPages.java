@@ -63,6 +63,7 @@ final class AdminPages {
                 else a.showZoneDialog(d.getId(), lat, lng);
             }));
             addUsage(a, d, box);
+            box.addView(btn(a, "Bu telefonu siyahıdan çıxart", () -> removeDevice(a, d.getId(), d.getString("childName"))));
             box.addView(btn(a, "Çıxış", a::logout));
             dialog(a, "Məlumat", box);
         });
@@ -125,8 +126,12 @@ final class AdminPages {
         EditText stEt = field(a, "30");
         EditText drEt = field(a, "14");
         EditText auEt = field(a, "0");
-        box.addView(info(a, "Səs 0/1/2, həssaslıq 0/1/2, hərəkətsizlik dəq, Drive gün, avto 0/1"));
-        box.addView(qEt); box.addView(sEt); box.addView(stEt); box.addView(drEt); box.addView(auEt);
+        box.addView(info(a, "Hər xananın üstündə nə yazıldığı görünür. Rəqəmi dəyişib Göndər bas."));
+        labeled(a, box, "Səs keyfiyyəti: 0 zəif, 1 normal, 2 yaxşı", qEt);
+        labeled(a, box, "Səsə həssaslıq: 0 az, 1 normal, 2 çox", sEt);
+        labeled(a, box, "Uşaq neçə dəqiqə tərpənməsə xəbər gəlsin", stEt);
+        labeled(a, box, "Drive-da fayllar neçə gün qalsın", drEt);
+        labeled(a, box, "Drive-a özü yükləsin? 0 yox, 1 hə", auEt);
         new AlertDialog.Builder(a).setTitle("Ayarlar").setView(scroll(a, box))
                 .setPositiveButton("Göndər", (d, w) -> {
                     String payload = "audioQuality=" + qEt.getText().toString().trim()
@@ -136,6 +141,26 @@ final class AdminPages {
                             + ";driveAutoUpload=" + ("1".equals(auEt.getText().toString().trim()) ? "true" : "false");
                     a.sendCommand(deviceId, "set_settings", payload);
                 }).setNegativeButton("Ləğv", null).show();
+    }
+
+    static void removeDevice(MainActivity a, String deviceId, String name) {
+        new AlertDialog.Builder(a)
+                .setTitle("Telefonu çıxart")
+                .setMessage((name == null || name.isEmpty() ? "Bu telefon" : name)
+                        + " sənin siyahından silinsin? Uşağın telefonundakı proqram özü silinmir.")
+                .setPositiveButton("Çıxart", (d, w) -> a.db.collection("devices").document(deviceId).delete()
+                        .addOnSuccessListener(r -> {
+                            if (deviceId.equals(a.selectedId)) a.selectedId = null;
+                            a.toast("Telefon siyahıdan çıxarıldı.");
+                        })
+                        .addOnFailureListener(e -> a.toast("Çıxarıla bilmədi. Firebase Rules köhnədirsə, yeni qaydanı Publish et.")))
+                .setNegativeButton("Ləğv", null)
+                .show();
+    }
+
+    private static void labeled(MainActivity a, LinearLayout box, String label, EditText field) {
+        box.addView(info(a, label));
+        box.addView(field);
     }
 
     private static void openDrive(MainActivity a, DocumentSnapshot d) {

@@ -7,8 +7,8 @@ android {
         applicationId 'com.proguard.child'
         minSdk 26
         targetSdk 34
-        versionCode 17
-        versionName '0.9.4'
+        versionCode 18
+        versionName '0.9.5'
         buildConfigField "String", "TELEGRAM_BOT_TOKEN", "\"${System.getenv('TELEGRAM_BOT_TOKEN') ?: ''}\""
         buildConfigField "String", "TELEGRAM_CHAT_IDS", "\"${System.getenv('TELEGRAM_CHAT_IDS') ?: ''}\""
     }

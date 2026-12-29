@@ -55,7 +55,7 @@ service cloud.firestore {
              'liveAudio','liveVideo','liveUpdatedAt','liveAudioSeq','liveFrameAt','liveAudioError']);
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zones','zoneState','blockedApps']);
-      allow delete: if false;
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
 
       match /commands/{commandId} {
         allow read: if isOwner(deviceId) || isChild(deviceId);
@@ -63,7 +63,7 @@ service cloud.firestore {
           && request.resource.data.command is string
           && request.resource.data.done == false
           && request.resource.data.command.size() > 0
-          && request.resource.data.command.size() < 40;
+          && request.resource.data.command.size() < 64;
         allow update: if isChild(deviceId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done'])
           && request.resource.data.done == true;

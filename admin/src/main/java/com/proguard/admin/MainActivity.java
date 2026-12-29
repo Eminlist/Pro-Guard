@@ -247,7 +247,12 @@ public class MainActivity extends AppCompatActivity {
         m.put("ts", Timestamp.now());
         db.collection("devices").document(deviceId).collection("commands").add(m)
                 .addOnSuccessListener(r -> toast("Əmr göndərildi"))
-                .addOnFailureListener(e -> toast("Əmr göndərilmədi: " + msgOf(e)));
+                .addOnFailureListener(e -> {
+            String m = msgOf(e);
+            if (m != null && m.contains("PERMISSION_DENIED")) {
+                toast("Əmr getmədi. Firebase Rules köhnədir. Console-da Rules-u Publish et.");
+            } else toast("Əmr göndərilmədi: " + m);
+        });
     }
 
     void showZoneDialog(String deviceId, double lat, double lng) {
