@@ -27,6 +27,7 @@ final class AdminPages {
         a.requireDevice(d -> {
             String id = d.getId();
             LinearLayout box = sheet(a);
+            box.addView(btn(a, "Canlı bax və qulaq as", () -> AdminLive.open(a, id)));
             box.addView(btn(a, "Məkanı yenilə", () -> a.sendCommand(id, "locate", "")));
             box.addView(btn(a, "Zəng et", () -> a.sendCommand(id, "ring", "")));
             box.addView(btn(a, "Səs yazısını başlat", () -> a.sendCommand(id, "start_audio", "")));

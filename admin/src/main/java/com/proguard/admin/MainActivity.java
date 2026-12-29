@@ -248,10 +248,10 @@ public class MainActivity extends AppCompatActivity {
         db.collection("devices").document(deviceId).collection("commands").add(m)
                 .addOnSuccessListener(r -> toast("Əmr göndərildi"))
                 .addOnFailureListener(e -> {
-            String m = msgOf(e);
-            if (m != null && m.contains("PERMISSION_DENIED")) {
+            String err = msgOf(e);
+            if (err != null && err.contains("PERMISSION_DENIED")) {
                 toast("Əmr getmədi. Firebase Rules köhnədir. Console-da Rules-u Publish et.");
-            } else toast("Əmr göndərilmədi: " + m);
+            } else toast("Əmr göndərilmədi: " + err);
         });
     }
 

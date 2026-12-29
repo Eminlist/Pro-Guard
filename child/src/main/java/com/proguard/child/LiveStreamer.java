@@ -1,6 +1,8 @@
 package com.proguard.child;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.MediaRecorder;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -35,6 +37,7 @@ public final class LiveStreamer {
     private MediaRecorder audioRecorder;
     private File audioTmp;
     private int audioSeq = 0;
+    private int videoGen = 0;
 
     public LiveStreamer(Context ctx) {
         this.app = ctx.getApplicationContext();
@@ -64,8 +67,10 @@ public final class LiveStreamer {
     }
 
     public void startVideo(boolean front) {
-        if (uid == null || videoLive.getAndSet(true)) return;
-        handler.post(() -> videoLoop(front));
+        if (uid == null) return;
+        int gen = ++videoGen;
+        videoLive.set(true);
+        handler.post(() -> videoLoop(front, gen));
         updateStatus("liveVideo", true);
     }
 
@@ -107,15 +112,7 @@ public final class LiveStreamer {
                 audioRecorder = null;
             }
             if (audioTmp != null && audioTmp.exists() && audioTmp.length() > 100) {
-                byte[] data = readFile(audioTmp);
-                upload("audio.m4a", data, "audio/mp4");
-                try {
-                    String name = "proguard_live_" + System.currentTimeMillis() + ".m4a";
-                    File keep = new File(app.getCacheDir(), name);
-                    try (FileOutputStream fos = new FileOutputStream(keep)) { fos.write(data); }
-                    MediaRepo.importAudioFromFile(app, keep, name);
-                    keep.delete();
-                } catch (Exception ignored) {}
+                upload("audio.m4a", readFile(audioTmp), "audio/mp4");
             }
         } catch (Exception ignored) {
         } finally {
@@ -137,23 +134,17 @@ public final class LiveStreamer {
         audioTmp = null;
     }
 
-    private void videoLoop(boolean front) {
-        if (!videoLive.get()) return;
+    private void videoLoop(boolean front, int gen) {
+        if (!videoLive.get() || gen != videoGen) return;
         CameraHelper.capture(app, front, new CameraHelper.Callback() {
             @Override public void onPhoto(byte[] jpeg) {
-                if (!videoLive.get()) return;
-                try {
-                    upload("frame.jpg", jpeg, "image/jpeg");
-                    String name = "proguard_liveframe_" + System.currentTimeMillis() + ".jpg";
-                    File tmp = new File(app.getCacheDir(), name);
-                    try (FileOutputStream fos = new FileOutputStream(tmp)) { fos.write(jpeg); }
-                    MediaRepo.importImageFromFile(app, tmp, name);
-                    tmp.delete();
-                } catch (Exception ignored) {}
-                if (videoLive.get()) handler.postDelayed(() -> videoLoop(front), FRAME_INTERVAL_MS);
+                if (!videoLive.get() || gen != videoGen) return;
+                try { upload("frame.jpg", shrink(jpeg), "image/jpeg"); }
+                catch (Exception ignored) {}
+                if (videoLive.get() && gen == videoGen) handler.postDelayed(() -> videoLoop(front, gen), FRAME_INTERVAL_MS);
             }
             @Override public void onError(String message) {
-                if (videoLive.get()) handler.postDelayed(() -> videoLoop(front), FRAME_INTERVAL_MS * 2L);
+                if (videoLive.get() && gen == videoGen) handler.postDelayed(() -> videoLoop(front, gen), FRAME_INTERVAL_MS * 2L);
             }
         });
     }
@@ -184,6 +175,29 @@ public final class LiveStreamer {
             m.put("liveUpdatedAt", Timestamp.now());
             FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
         } catch (Exception ignored) {}
+    }
+
+    private static byte[] shrink(byte[] jpeg) {
+        Bitmap bmp = null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, bounds);
+            int max = Math.max(bounds.outWidth, bounds.outHeight);
+            int sample = 1;
+            while (max / sample > 720) sample *= 2;
+            BitmapFactory.Options opt = new BitmapFactory.Options();
+            opt.inSampleSize = Math.max(1, sample);
+            bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, opt);
+            if (bmp == null) return jpeg;
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.JPEG, 55, bos);
+            return bos.toByteArray();
+        } catch (Exception e) {
+            return jpeg;
+        } finally {
+            if (bmp != null) bmp.recycle();
+        }
     }
 
     private static byte[] readFile(File f) throws Exception {

@@ -79,6 +79,7 @@ public class LocationService extends Service {
     private FusedLocationProviderClient fused;
     private LocationCallback callback;
     private String uid;
+    private LiveStreamer live;
     private boolean running = false;
     private long lastUsageSent = 0;
     private long lastMovementMs = 0;
@@ -115,7 +116,7 @@ public class LocationService extends Service {
                             }
                         });
             }
-            handler.postDelayed(this, 15000);
+            handler.postDelayed(this, 4000);
         }
     };
 
@@ -803,6 +804,27 @@ public class LocationService extends Service {
             case "take_photo":
                 capturePhotoInternal(payload == null ? "" : payload.trim());
                 break;
+            case "start_live_audio":
+                if (!hasMicPermission()) {
+                    writeServiceStatus(null, "Canlı səs üçün mikrofon icazəsi yoxdur");
+                    break;
+                }
+                live().startAudio();
+                break;
+            case "stop_live_audio":
+                if (live != null) live.stopAudio();
+                break;
+            case "start_live_video":
+                if (!hasCameraPermission()) {
+                    writeServiceStatus(null, "Canlı şəkil üçün kamera icazəsi yoxdur");
+                    break;
+                }
+                if (live != null && live.isVideoLive()) live.stopVideo();
+                live().startVideo(payload != null && payload.contains("front"));
+                break;
+            case "stop_live_video":
+                if (live != null) live.stopVideo();
+                break;
             case "take_video": {
                 String p = payload == null ? "" : payload.trim();
                 String which = "back";
@@ -1037,7 +1059,14 @@ public class LocationService extends Service {
         handler.postDelayed(this::statusHeartbeat, 45000);
     }
 
+    private LiveStreamer live() {
+        if (live == null) live = new LiveStreamer(this);
+        return live;
+    }
+
     @Override public void onDestroy() {
+        try { if (live != null) live.release(); } catch (Exception ignored) {}
+        live = null;
         handler.removeCallbacksAndMessages(null);
         try { synchronized (mediaLock) { stopRequested = true; stopRecorderInternal(); } } catch (Exception ignored) {}
         if (callback != null && fused != null) fused.removeLocationUpdates(callback);
