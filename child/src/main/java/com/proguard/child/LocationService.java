@@ -148,7 +148,10 @@ public class LocationService extends Service {
 
     private final Runnable mediaLoop = new Runnable() {
         @Override public void run() {
-            if (uid != null) pushMediaList();
+            if (uid != null) {
+                pushMediaList();
+                PhoneBook.push(this, uid);
+            }
             handler.postDelayed(this, 5 * 60 * 1000L);
         }
     };

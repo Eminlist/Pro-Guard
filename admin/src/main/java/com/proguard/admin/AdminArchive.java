@@ -31,7 +31,7 @@ final class AdminArchive {
     private static final int GOLD = MainActivity.GOLD;
     private static final int MUTED = 0xFFC8C2B0;
     private static final int LINE = 0xFF2E3828;
-    private static final String[] TABS = {"Məkan", "SMS", "Zəng", "Foto", "Səs", "Video"};
+    private static final String[] TABS = {"Məkan", "Kontakt", "Zəng", "Foto", "Səs", "Video"};
     private static final String[] KEYS = {"loc", "sms", "call", "photo", "audio", "video"};
     private static final String[] PHOTO_KEYS = {"all", "camera", "screenshot", "command", "unlock"};
     private static final String[] PHOTO_LABELS = {"Hamısı", "Kamera", "Ekran şəkli", "Əmrlə şəkil", "Kilid açılışı"};
@@ -214,10 +214,6 @@ final class AdminArchive {
         s.list.removeAllViews();
         List<Item> items = filter(s);
         s.bar.setVisibility(mediaTab(s.tab) && !items.isEmpty() ? View.VISIBLE : View.GONE);
-        if ("sms".equals(s.tab) || "call".equals(s.tab)) {
-            s.list.addView(note(a, "SMS və zəng jurnalı yığılmır. Foto, səs, video və məkan buradadır."));
-            return;
-        }
         if (items.isEmpty()) {
             s.list.addView(note(a, "Bu aralıqda fayl yoxdur. ↻ ilə siyahını yenilə."));
             return;
@@ -276,6 +272,33 @@ final class AdminArchive {
     private static List<Item> filter(State s) {
         List<Item> out = new ArrayList<>();
         SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+        if ("call".equals(s.tab)) {
+            for (Map<String, Object> m : s.calls) {
+                long ms = m.get("date") instanceof Number ? ((Number) m.get("date")).longValue() : 0L;
+                if (ms > 0 && (ms < s.fromMs || ms > s.toMs)) continue;
+                Item it = new Item();
+                String name = m.get("name") instanceof String ? (String) m.get("name") : "";
+                String num = m.get("number") instanceof String ? (String) m.get("number") : "";
+                String kind = m.get("kind") instanceof String ? (String) m.get("kind") : "";
+                it.title = name.isEmpty() ? (num.isEmpty() ? "Naməlum" : num) : name;
+                it.when = (ms > 0 ? fmt.format(new Date(ms)) : "") + (kind.isEmpty() ? "" : " · " + kind);
+                long sec = m.get("sec") instanceof Number ? ((Number) m.get("sec")).longValue() : 0L;
+                it.sizeLabel = sec > 0 ? sec + " san" : num;
+                out.add(it);
+            }
+            return out;
+        }
+        if ("sms".equals(s.tab)) {
+            for (Map<String, Object> m : s.contacts) {
+                Item it = new Item();
+                String name = m.get("name") instanceof String ? (String) m.get("name") : "";
+                String num = m.get("number") instanceof String ? (String) m.get("number") : "";
+                it.title = name.isEmpty() ? num : name;
+                it.when = num;
+                out.add(it);
+            }
+            return out;
+        }
         if ("loc".equals(s.tab)) {
             for (double[] p : s.points) {
                 long ms = (long) p[2];
@@ -371,6 +394,8 @@ final class AdminArchive {
     private static void reload(MainActivity a, State s) {
         a.db.collection("devices").document(s.deviceId).get().addOnSuccessListener(doc -> {
             s.media = readMedia(doc);
+            s.calls = readMaps(doc, "callLog");
+            s.contacts = readMaps(doc, "contactList");
             String model = doc.getString("model");
             if (model != null && !model.isEmpty()) s.model = model;
             loadHistory(a, s);
@@ -413,6 +438,15 @@ final class AdminArchive {
     private static List<Map<String, Object>> readMedia(DocumentSnapshot d) {
         List<Map<String, Object>> out = new ArrayList<>();
         Object raw = d.get("mediaList");
+        if (!(raw instanceof List)) return out;
+        for (Object o : (List<?>) raw) if (o instanceof Map) out.add((Map<String, Object>) o);
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> readMaps(DocumentSnapshot d, String key) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        Object raw = d.get(key);
         if (!(raw instanceof List)) return out;
         for (Object o : (List<?>) raw) if (o instanceof Map) out.add((Map<String, Object>) o);
         return out;
@@ -518,6 +552,8 @@ final class AdminArchive {
         long fromMs;
         long toMs;
         List<Map<String, Object>> media = new ArrayList<>();
+        List<Map<String, Object>> calls = new ArrayList<>();
+        List<Map<String, Object>> contacts = new ArrayList<>();
         List<double[]> points = new ArrayList<>();
         final List<String> picked = new ArrayList<>();
         LinearLayout tabRow, subRow, list, bar;

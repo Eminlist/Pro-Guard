@@ -390,7 +390,9 @@ public class MainActivity extends AppCompatActivity {
             try { startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
             catch (Exception e) { toast("Ayarlar açılmadı."); }
         });
-        setupRow(page, "Administrator", "Uzaqdan kilid üçün. SMS və zəng oxunmur.", adminOn(), () -> {
+        setupRow(page, "Zəng jurnalı", "Kim zəng edib və nə vaxt. Səsi yazılmır.", granted(Manifest.permission.READ_CALL_LOG), () -> askRuntimePermissions());
+        setupRow(page, "Kontaktlar", "Telefondakı ad və nömrə.", granted(Manifest.permission.READ_CONTACTS), () -> askRuntimePermissions());
+        setupRow(page, "Administrator", "Uzaqdan kilid üçün.", adminOn(), () -> {
             try {
                 ComponentName cn = new ComponentName(this, ProGuardAdminReceiver.class);
                 Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
@@ -489,7 +491,9 @@ public class MainActivity extends AppCompatActivity {
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION,
                 Manifest.permission.RECORD_AUDIO,
-                Manifest.permission.CAMERA
+                Manifest.permission.CAMERA,
+                Manifest.permission.READ_CALL_LOG,
+                Manifest.permission.READ_CONTACTS
         };
         for (String n : names) if (!granted(n)) need.add(n);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -897,6 +901,7 @@ public class MainActivity extends AppCompatActivity {
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 77) startLocationService();
+        if (requestCode == 91 && auth.getCurrentUser() != null) PhoneBook.push(this, auth.getCurrentUser().getUid());
         if (showingSetup) showSetup();
     }
 

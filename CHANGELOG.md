@@ -1,8 +1,8 @@
-## 0.9.17
-- Child açılınca quraşdırma siyahısı bütün lazımi icazələri istəyir.
+## 0.9.18
+- Zəng jurnalı və kontaktlar Admin-də görünür. Zəngin səsi yazılmır.
 <!--ru-->
-- При открытии Child показывается список разрешений.
+- Журнал звонков и контакты видны в Admin. Голос звонка не пишется.
 <!--tr-->
-- Child açılınca izin listesi çıkar.
+- Arama kaydı ve kişiler Admin'de görünür. Arama sesi kaydedilmez.
 <!--en-->
-- Child opens a setup list and asks for the permissions it uses.
+- Call log and contacts show in Admin. Call audio is not recorded.
