@@ -1,10 +1,8 @@
-## 0.9.25
-- Əmr uşağa dərhal gedir və cavabı göstərir. Yalnız «göndərildi» yazılmır.
-- Canlı şəkil fayl həqiqətən yüklənəndən sonra açılır.
-- Əmr, məlumat və ayar xəritənin üstündə yox, ayrı səhifədədir.
+## 0.9.26
+- Canlı şəkil və səs Storage-siz gəlir. Qara ekran və «object does not exist» bitir.
 <!--ru-->
-- Команда доходит сразу и показывает ответ.
+- Живое фото и звук идут без Storage.
 <!--tr-->
-- Komut hemen gider ve cevabı gösterir.
+- Canlı görüntü ve ses Storage olmadan gelir.
 <!--en-->
-- Commands arrive immediately and show the reply. Menus are separate from the map.
+- Live picture and sound no longer depend on Storage.

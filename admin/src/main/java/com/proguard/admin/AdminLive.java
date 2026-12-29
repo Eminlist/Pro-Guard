@@ -16,10 +16,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
+
+import android.util.Base64;
 
 import java.io.File;
+import java.io.FileOutputStream;
 
 /** Canlı şəkil (hər ~3 san kadr) və canlı səs. */
 final class AdminLive {
@@ -27,6 +28,7 @@ final class AdminLive {
     private static MediaPlayer player;
     private static Bitmap frameBmp;
     private static String lastFrameKey = "";
+    private static int lastSeq = -1;
     private static boolean wantAudio = true;
     private static boolean closed;
 
@@ -78,7 +80,7 @@ final class AdminLive {
 
         a.sendCommand(deviceId, "start_live_video", "back");
         a.sendCommand(deviceId, "start_live_audio", "");
-        status.setText("Əmr getdi. İlk şəkil və səs bir neçə saniyəyə gəlir.");
+        status.setText("Bağlanır. İlk şəkil bir neçə saniyəyə gəlir.");
 
         back.setOnClickListener(v -> a.sendCommand(deviceId, "start_live_video", "back"));
         front.setOnClickListener(v -> a.sendCommand(deviceId, "start_live_video", "front"));
@@ -111,45 +113,46 @@ final class AdminLive {
             AdminChrome.shell(a, email);
         });
 
-        StorageReference folder = FirebaseStorage.getInstance().getReference().child("live").child(deviceId);
-        reg = a.db.collection("devices").document(deviceId).addSnapshotListener((snap, err) -> {
-            if (closed || snap == null || !snap.exists()) return;
-            String locErr = snap.getString("locationError");
-            if (locErr != null && (locErr.contains("icazə") || locErr.contains("Canlı"))) status.setText(locErr);
-            Object frameAt = snap.get("liveFrameAt");
+        reg = a.db.collection("devices").document(deviceId).collection("live").document("current")
+                .addSnapshotListener((snap, err) -> {
+            if (closed) return;
+            if (err != null) { status.setText("Canlı açılmadı: " + err.getMessage()); return; }
+            if (snap == null || !snap.exists()) return;
+            String camErr = snap.getString("error");
+            if (camErr != null && !camErr.isEmpty()) status.setText(camErr);
+            Long frameAt = snap.getLong("frameAt");
             String frameKey = frameAt == null ? "" : String.valueOf(frameAt);
-            if (frameAt != null && !frameKey.equals(lastFrameKey)) {
+            String frame = snap.getString("frame");
+            if (frame != null && !frameKey.equals(lastFrameKey)) {
                 lastFrameKey = frameKey;
-                folder.child("frame.jpg").getBytes(1024 * 1024)
-                        .addOnSuccessListener(bytes -> {
-                            if (closed) return;
-                            Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                            if (bmp == null) return;
-                            image.setImageBitmap(bmp);
-                            if (frameBmp != null && frameBmp != bmp) frameBmp.recycle();
-                            frameBmp = bmp;
-                            status.setText("Şəkil gəlir.");
-                        })
-                        .addOnFailureListener(e -> {
-                            if (closed) return;
-                            String msg = e.getMessage() == null ? "" : e.getMessage();
-                            if (msg.contains("does not exist")) status.setText("Şəkil hələ gəlməyib. Bir neçə saniyə gözlə.");
-                            else if (msg.toLowerCase().contains("permission") || msg.contains("403"))
-                                status.setText("Storage Rules yayınlanmayıb. Firebase-də Publish et.");
-                            else status.setText("Şəkil açılmadı: " + msg);
-                        });
+                try {
+                    byte[] bytes = Base64.decode(frame, Base64.DEFAULT);
+                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (bmp != null) {
+                        image.setImageBitmap(bmp);
+                        if (frameBmp != null && frameBmp != bmp) frameBmp.recycle();
+                        frameBmp = bmp;
+                        status.setText("Şəkil gəlir.");
+                    }
+                } catch (Exception e) { status.setText("Şəkil açılmadı."); }
             }
-            Long seq = snap.getLong("liveAudioSeq");
-            if (wantAudio && seq != null && seq.intValue() != lastSeq) {
+            Long seq = snap.getLong("audioSeq");
+            String audio = snap.getString("audio");
+            if (wantAudio && seq != null && audio != null && seq.intValue() != lastSeq) {
                 lastSeq = seq.intValue();
-                File out = new File(a.getCacheDir(), "live_audio_" + lastSeq + ".m4a");
-                folder.child("audio.m4a").getFile(out)
-                        .addOnSuccessListener(t -> play(out))
-                        .addOnFailureListener(e -> {
-                            if (!closed) status.setText("Səs açılmadı. Storage Rules-u da Publish et.");
-                        });
+                try {
+                    byte[] bytes = Base64.decode(audio, Base64.DEFAULT);
+                    File out = new File(a.getCacheDir(), "live_audio_" + lastSeq + ".m4a");
+                    FileOutputStream fos = new FileOutputStream(out);
+                    fos.write(bytes);
+                    fos.close();
+                    play(out);
+                } catch (Exception e) { status.setText("Səs açılmadı."); }
             }
         });
+        a.handler.postDelayed(() -> {
+            if (!closed && lastFrameKey.isEmpty()) status.setText("Şəkil gəlmədi. Uşaqda kamera icazəsi və internet olsun.");
+        }, 15000);
     }
 
     private static void play(File file) {

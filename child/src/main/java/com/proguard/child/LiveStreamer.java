@@ -7,12 +7,12 @@ import android.media.MediaRecorder;
 import android.os.Handler;
 import android.os.HandlerThread;
 
+import android.util.Base64;
+
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageMetadata;
-import com.google.firebase.storage.StorageReference;
+import com.google.firebase.firestore.SetOptions;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -144,6 +144,12 @@ public final class LiveStreamer {
                 if (videoLive.get() && gen == videoGen) handler.postDelayed(() -> videoLoop(front, gen), FRAME_INTERVAL_MS);
             }
             @Override public void onError(String message) {
+                try {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("error", message == null ? "Kamera açılmadı" : message);
+                    FirebaseFirestore.getInstance().collection("devices").document(uid).collection("live").document("current")
+                            .set(m, SetOptions.merge());
+                } catch (Exception ignored) {}
                 if (videoLive.get() && gen == videoGen) handler.postDelayed(() -> videoLoop(front, gen), FRAME_INTERVAL_MS * 2L);
             }
         });
@@ -152,29 +158,19 @@ public final class LiveStreamer {
     private void upload(String name, byte[] data, String mime) {
         if (uid == null || data == null || data.length == 0) return;
         try {
-            StorageReference ref = FirebaseStorage.getInstance().getReference()
-                    .child("live").child(uid).child(name);
-            StorageMetadata meta = new StorageMetadata.Builder()
-                    .setContentType(mime)
-                    .setCustomMetadata("ts", String.valueOf(System.currentTimeMillis()))
-                    .build();
-            ref.putBytes(data, meta)
-                    .addOnSuccessListener(task -> {
-                        Map<String, Object> m = new HashMap<>();
-                        m.put("liveUpdatedAt", Timestamp.now());
-                        if (name.startsWith("audio")) m.put("liveAudioSeq", ++audioSeq);
-                        else m.put("liveFrameAt", Timestamp.now());
-                        m.put("locationError", "");
-                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
-                    })
-                    .addOnFailureListener(e -> {
-                        Map<String, Object> m = new HashMap<>();
-                        String msg = e.getMessage() == null ? "" : e.getMessage();
-                        m.put("locationError", msg.toLowerCase().contains("permission") || msg.contains("403")
-                                ? "Canlı getmədi. Storage Rules yayınlanmayıb."
-                                : "Canlı getmədi: " + msg);
-                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
-                    });
+            if (data.length > 500000) return;
+            Map<String, Object> m = new HashMap<>();
+            m.put("updatedAt", Timestamp.now());
+            m.put("error", "");
+            if (name.startsWith("audio")) {
+                m.put("audio", Base64.encodeToString(data, Base64.NO_WRAP));
+                m.put("audioSeq", ++audioSeq);
+            } else {
+                m.put("frame", Base64.encodeToString(data, Base64.NO_WRAP));
+                m.put("frameAt", System.currentTimeMillis());
+            }
+            FirebaseFirestore.getInstance().collection("devices").document(uid)
+                    .collection("live").document("current").set(m, SetOptions.merge());
         } catch (Exception ignored) {}
     }
 
@@ -196,13 +192,13 @@ public final class LiveStreamer {
             BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, bounds);
             int max = Math.max(bounds.outWidth, bounds.outHeight);
             int sample = 1;
-            while (max / sample > 720) sample *= 2;
+            while (max / sample > 480) sample *= 2;
             BitmapFactory.Options opt = new BitmapFactory.Options();
             opt.inSampleSize = Math.max(1, sample);
             bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, opt);
             if (bmp == null) return jpeg;
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            bmp.compress(Bitmap.CompressFormat.JPEG, 55, bos);
+            bmp.compress(Bitmap.CompressFormat.JPEG, 40, bos);
             return bos.toByteArray();
         } catch (Exception e) {
             return jpeg;
