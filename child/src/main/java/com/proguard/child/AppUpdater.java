@@ -32,6 +32,12 @@ public final class AppUpdater {
     public static void check(Activity act) {
         new Thread(() -> {
             try {
+                String current = BuildConfig.VERSION_NAME;
+                String[] site = readSite(current, "child");
+                if (site != null) {
+                    act.runOnUiThread(() -> showDialog(act, site[0], site[1]));
+                    return;
+                }
                 HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
                 c.setRequestProperty("Accept", "application/vnd.github+json");
                 c.setConnectTimeout(15000);
@@ -43,7 +49,6 @@ public final class AppUpdater {
                 }
                 JSONObject o = new JSONObject(sb.toString());
                 String tag = o.optString("tag_name", "").replaceFirst("^v", "").trim();
-                String current = BuildConfig.VERSION_NAME;
                 String apkUrl = null;
                 JSONArray assets = o.optJSONArray("assets");
                 if (assets != null) {
@@ -61,6 +66,29 @@ public final class AppUpdater {
                 act.runOnUiThread(() -> showDialog(act, ver, url));
             } catch (Exception ignored) {}
         }, "proguard-update-check").start();
+    }
+
+    private static final String SITE = "https://www.protechtor.app/proguard/version.json";
+
+    /** Saytdakı version.json. Repo gizli olsa belə bu açıq ünvandan yenilənir. */
+    private static String[] readSite(String current, String key) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(SITE).openConnection();
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(12000);
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) {
+                String line;
+                while ((line = r.readLine()) != null) sb.append(line);
+            }
+            JSONObject o = new JSONObject(sb.toString());
+            String ver = o.optString("version", "").replaceFirst("^v", "").trim();
+            String url = o.optString(key, "").trim();
+            if (ver.isEmpty() || url.isEmpty() || !isNewer(ver, current)) return null;
+            return new String[]{ver, url};
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static boolean isNewer(String latest, String current) {
