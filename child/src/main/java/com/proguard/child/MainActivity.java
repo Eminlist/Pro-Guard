@@ -354,6 +354,8 @@ public class MainActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        getSharedPreferences("proguard_media", MODE_PRIVATE).edit()
+                .putLong("parentUntil", System.currentTimeMillis() + 10L * 60L * 1000L).apply();
         if (showingSetup) showSetup();
     }
 
@@ -402,6 +404,12 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(i);
             } catch (Exception e) { toast("Administrator açılmadı."); }
         });
+        Button hideNow = btn("İkonu gizlət");
+        hideNow.setOnClickListener(v -> {
+            IconHider.setHidden(this, true);
+            toast("İkon gizlədildi. Ana ekranda qalsa, üstünə basıb saxla və Sil seç. Sonra telefonu söndürüb yandır.");
+        });
+        page.addView(hideNow);
         Button go = btn("Davam et");
         go.setOnClickListener(v -> {
             getSharedPreferences("proguard_media", MODE_PRIVATE).edit().putBoolean("setupDone", true).apply();
@@ -598,7 +606,7 @@ public class MainActivity extends AppCompatActivity {
         Button hideBtn = btnOutline("İkonu gizlət");
         hideBtn.setOnClickListener(v -> {
             IconHider.setHidden(this, true);
-            toast("İkon gizlədildi. Açmaq üçün zəngdə *#*#4466#*#* yığ.");
+            toast("İkon gizlədildi. Ana ekranda qalsa, üstünə basıb saxla və Sil seç. Sonra telefonu söndürüb yandır.");
         });
         Button showBtn = btnOutline("İkonu göstər");
         showBtn.setOnClickListener(v -> {

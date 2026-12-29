@@ -38,6 +38,9 @@ final class AdminPages {
             box.addView(btn(a, "Arxa kamera şəkli", () -> a.sendCommand(id, "take_photo", "back")));
             box.addView(btn(a, "Ön video, 10 san", () -> a.sendCommand(id, "take_video", "front:10")));
             box.addView(btn(a, "Arxa video, 10 san", () -> a.sendCommand(id, "take_video", "back:10")));
+            box.addView(btn(a, "Ayar blokunu aç", () -> a.sendCommand(id, "unblock_settings", "")));
+            box.addView(btn(a, "İkonu gizlət", () -> a.sendCommand(id, "hide_icon", "")));
+            box.addView(btn(a, "İkonu göstər", () -> a.sendCommand(id, "show_icon", "")));
             box.addView(btn(a, "Qalereyaya bax", () -> a.sendCommand(id, "sync_gallery", "")));
             dialog(a, "Əmrlər", box);
         });

@@ -1,9 +1,10 @@
-## 0.9.20
-- Bu versiya Releases-də qalır, əl ilə yüklənir.
-- Zəng jurnalı və kontaktlar Admin-də görünür.
+## 0.9.21
+- İkon gizlənir. Ana ekranda qalsa, uzun basıb silinir.
+- Proqram açılanda 10 dəqiqə Ayarlar atmır.
+- Bildirişə basanda proqram açılır.
 <!--ru-->
-- Эта версия остаётся в Releases.
+- Иконка скрывается. Настройки не выкидывают 10 минут после открытия.
 <!--tr-->
-- Bu sürüm Releases'te kalır.
+- Simge gizlenir. Uygulama açılınca 10 dakika Ayarlar atmaz.
 <!--en-->
-- This version stays in Releases for manual download.
+- The icon hides. Settings stays open for 10 minutes after the app is opened.

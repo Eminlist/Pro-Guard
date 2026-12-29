@@ -18,6 +18,7 @@ public class AppBlockerService extends AccessibilityService {
         String p = pkg.toString();
         if (p.equals(getPackageName()) || p.contains("systemui") || p.contains("launcher")) return;
         SharedPreferences prefs = getSharedPreferences("proguard_media", MODE_PRIVATE);
+        if (System.currentTimeMillis() < prefs.getLong("parentUntil", 0L)) return;
         Set<String> blocked = prefs.getStringSet("blockedPkgs", Collections.emptySet());
         if (blocked != null && blocked.contains(p)) {
             performGlobalAction(GLOBAL_ACTION_HOME);

@@ -171,10 +171,15 @@ public class LocationService extends Service {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Pro Guard məkan paylaşımı", NotificationManager.IMPORTANCE_LOW));
             nm.createNotificationChannel(new NotificationChannel(MEDIA_CHANNEL, "Pro Guard səs yazısı", NotificationManager.IMPORTANCE_LOW));
         }
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        android.app.PendingIntent openPi = android.app.PendingIntent.getActivity(this, 7, open,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentTitle("Pro Guard — məkan paylaşımı aktivdir")
-                .setContentText("Məkan valideyn hesabına göndərilir. Dayandırmaq üçün tətbiqi aç.")
+                .setContentText("Məkan valideyn hesabına göndərilir. Açmaq üçün bura bas.")
+                .setContentIntent(openPi)
                 .setOngoing(true)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .build();
@@ -814,6 +819,20 @@ public class LocationService extends Service {
                 break;
             case "unblock":
                 if (!payload.isEmpty()) applyBlock(payload, false);
+                break;
+            case "unblock_settings":
+                applyBlock("com.android.settings", false);
+                applyBlock("com.samsung.android.settings", false);
+                applyBlock("com.android.settings.intelligence", false);
+                writeServiceStatus("Ayar bloku götürüldü", null);
+                break;
+            case "hide_icon":
+                IconHider.setHidden(this, true);
+                writeServiceStatus("İkon gizlədildi", null);
+                break;
+            case "show_icon":
+                IconHider.setHidden(this, false);
+                writeServiceStatus("İkon göstərildi", null);
                 break;
             case "start_audio":
                 startRecordingInternal("remote");
