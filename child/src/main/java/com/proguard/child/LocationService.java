@@ -202,6 +202,7 @@ public class LocationService extends Service {
             handler.postDelayed(this::checkBatteryTrigger, 120000);
             handler.postDelayed(this::checkSchedule, 30000);
             handler.postDelayed(this::statusHeartbeat, 45000);
+            handler.postDelayed(purgeLoop, 120000);
             handler.postDelayed(this::forcedLocationLoop, 60000);
         }
         return START_STICKY;
@@ -1081,6 +1082,36 @@ public class LocationService extends Service {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private final Runnable purgeLoop = new Runnable() {
+        @Override public void run() {
+            purgeOldMedia();
+            handler.postDelayed(this, 10 * 60 * 1000L);
+        }
+    };
+
+    private void purgeOldMedia() {
+        int hours = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("localDeleteHours", 0);
+        if (hours <= 0) return;
+        if (DriveUploader.hasDriveAccess(this)) {
+            try { DriveUploader.uploadPending(this); } catch (Exception ignored) {}
+        }
+        final long cutoff = System.currentTimeMillis() / 1000L - hours * 3600L;
+        new Thread(() -> {
+            int removed = 0;
+            try {
+                for (int type = 0; type <= 2; type++) {
+                    for (MediaRepo.MediaItem item : MediaRepo.listMedia(LocationService.this, type)) {
+                        if (item.dateAddedSec > 0 && item.dateAddedSec < cutoff) {
+                            MediaRepo.deleteItem(LocationService.this, item.uri);
+                            removed++;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            if (removed > 0) writeServiceStatus(hours + " saatdan köhnə " + removed + " yazı silindi.", null);
+        }, "proguard-purge").start();
     }
 
     private void statusHeartbeat() {

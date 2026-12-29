@@ -126,6 +126,7 @@ final class AdminPages {
         final int[] quality = {1};
         final int[] sens = {1};
         final int[] auto = {0};
+        final int[] hours = {3};
         EditText still = field(a, "30");
         EditText days = field(a, "14");
         TextView chosen = info(a, "Seçim: səs Normal, həssaslıq Normal, Drive özü yükləməsin.");
@@ -136,6 +137,8 @@ final class AdminPages {
         box.addView(choiceRow(a, new String[]{"Az", "Normal", "Çox"}, new int[]{0, 1, 2}, sens, chosen, "həssaslıq"));
         box.addView(info(a, "Neçə dəqiqə tərpənməsə xəbər gəlsin"));
         box.addView(still);
+        box.addView(info(a, "Telefondakı yazı neçə saatdan sonra silinsin"));
+        box.addView(choiceRow(a, new String[]{"2 saat", "3 saat", "Saxla"}, new int[]{2, 3, 0}, hours, chosen, "silinmə"));
         box.addView(info(a, "Drive-da fayl neçə gün qalsın"));
         box.addView(days);
         box.addView(info(a, "Drive-a özü yükləsin?"));
@@ -147,6 +150,7 @@ final class AdminPages {
                             + ";loudSensitivity=" + sens[0]
                             + ";stillMinutes=" + still.getText().toString().trim()
                             + ";driveRetentionDays=" + days.getText().toString().trim()
+                            + ";localDeleteHours=" + hours[0]
                             + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false");
                     a.sendCommand(deviceId, "set_settings", payload);
                 }).setNegativeButton("Ləğv", null).show();
