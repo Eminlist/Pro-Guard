@@ -1,9 +1,9 @@
-## 0.9.22
-- Admin girişi seçiləndir: sönülü, barmaq izi, 4 rəqəm, 6 rəqəm və ya hərf.
-- Ayar rəqəmlərini özün yazırsan.
+## 0.9.23
+- Admin ikonu ayardan gizlənir. Açmaq üçün zəngdə adi rəqəm yığılır, ulduz və diyez yoxdur.
+- Video saniyəsi ayarda yazılan rəqəmdən götürülür.
 <!--ru-->
-- Вход в Admin на выбор: отпечаток, 4 цифры, 6 цифр или буквы.
+- Иконка Admin скрывается. Открытие обычным номером в звонилке, без * и #.
 <!--tr-->
-- Admin girişi seçmelidir: parmak izi, 4 rakam, 6 rakam veya harf.
+- Admin simgesi gizlenir. Açmak için aramada düz rakam yazılır, yıldız ve diyez yoktur.
 <!--en-->
-- Admin lock is optional: fingerprint, 4 digits, 6 digits, or letters.
+- Admin icon hides from settings. Open it by dialing a plain number, with no star or hash.

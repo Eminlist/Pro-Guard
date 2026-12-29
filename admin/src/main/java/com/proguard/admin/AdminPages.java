@@ -63,6 +63,8 @@ final class AdminPages {
             String err = d.getString("locationError");
             if (err != null && !err.isEmpty()) box.addView(info(a, err));
             box.addView(btn(a, "Giriş kilidi", () -> AdminGate.choose(a)));
+            box.addView(btn(a, "Admin-i gizlət", () -> AdminHide.ask(a)));
+            box.addView(btn(a, "Admin ikonunu qaytar", () -> AdminHide.show(a)));
             box.addView(btn(a, "Yenilənmə", () -> update(a)));
             box.addView(btn(a, "Cihaz ayarları", () -> settings(a, d.getId())));
             box.addView(btn(a, "Bu məkanla zona yarat", () -> {

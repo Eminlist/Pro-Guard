@@ -867,15 +867,17 @@ public class LocationService extends Service {
             case "take_video": {
                 String p = payload == null ? "" : payload.trim();
                 String which = "back";
-                int secs = 10;
+                int secs = 0;
+                boolean secsGiven = false;
                 if (!p.isEmpty()) {
                     String[] parts = p.split(":");
                     if (parts.length > 0 && !parts[0].isEmpty()) which = parts[0].trim();
                     if (parts.length > 1) {
-                        try { secs = Integer.parseInt(parts[1].trim()); } catch (Exception ignored) {}
+                        try { secs = Integer.parseInt(parts[1].trim()); secsGiven = true; } catch (Exception ignored) {}
                     }
                 }
-                if (secs <= 0) secs = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("videoSeconds", 10);
+                if (!secsGiven || secs <= 0) secs = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("videoSeconds", 10);
+                if (secs <= 0) secs = 10;
                 boolean compact = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("backupCompressVideo", false);
                 captureVideoInternal(which, secs, compact);
                 break;
