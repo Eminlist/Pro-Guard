@@ -15,21 +15,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: "22"
+          python-version: "3.12"
       - name: Deploy Firestore rules
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           set -euo pipefail
           if [ -z "${FIREBASE_SA:-}" ]; then
-            echo "::warning::FIREBASE_SERVICE_ACCOUNT secret yoxdur — firestore.rules yayimlanmadi. Firebase konsolu -> Project settings -> Service accounts -> Generate new private key; JSON faylin butun mezmununu FIREBASE_SERVICE_ACCOUNT secret kimi elave et."
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT secret yoxdur — firestore.rules yayimlanmadi."
             exit 0
           fi
-          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          PID=$(jq -r '.project_id' "$RUNNER_TEMP/sa.json")
-          test -n "$PID" && test "$PID" != "null" || { echo "project_id tapilmadi (service account JSON duzgun deyil)"; exit 1; }
-          echo "firestore.rules -> $PID"
-          npx -y firebase-tools@latest deploy --only firestore:rules --project "$PID" --non-interactive
+          printf '%s' "$FIREBASE_SA" > sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS="$PWD/sa.json"
+          pip install -q google-auth
+          python3 .github/scripts/deploy_rules.py
+          rm -f sa.json
