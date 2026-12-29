@@ -170,7 +170,7 @@ public class MainActivity extends AppCompatActivity {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setHintTextColor(MUTED);
-        e.setTextColor(Color.WHITE);
+        e.setTextColor(TXT);
         e.setSingleLine(true);
         if (password) e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         return e;

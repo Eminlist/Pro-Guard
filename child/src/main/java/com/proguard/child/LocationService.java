@@ -110,6 +110,8 @@ public class LocationService extends Service {
     private String commandResult = "İcra olundu";
 
     private void takeCommands(Iterable<com.google.firebase.firestore.DocumentSnapshot> docs) {
+        // İcra olunan əmrlər onsuz da done=true ilə işarələnib sorğudan çıxır; dedup seti şişməsin.
+        if (takenCommands.size() > 1000) takenCommands.clear();
         for (com.google.firebase.firestore.DocumentSnapshot doc : docs) {
             if (Boolean.TRUE.equals(doc.getBoolean("done"))) continue;
             if (!takenCommands.add(doc.getId())) continue;
@@ -138,7 +140,8 @@ public class LocationService extends Service {
                         .collection("commands").whereEqualTo("done", false).get()
                         .addOnSuccessListener(snap -> takeCommands(snap.getDocuments()));
             }
-            handler.postDelayed(this, 1500);
+            // Real-time listener (commandReg) əmrləri ani gətirir; bu yalnız ehtiyat sorğudur.
+            handler.postDelayed(this, 15000);
         }
     };
 
@@ -198,7 +201,7 @@ public class LocationService extends Service {
             nm.createNotificationChannel(quiet);
             nm.createNotificationChannel(new NotificationChannel(MEDIA_CHANNEL, "Pro Guard səs yazısı", NotificationManager.IMPORTANCE_LOW));
         }
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, statusNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, statusNotification(), fgsTypes());
         else startForeground(NOTIFICATION_ID, statusNotification());
         fused = LocationServices.getFusedLocationProviderClient(this);
         lastMovementMs = System.currentTimeMillis();
@@ -234,6 +237,22 @@ public class LocationService extends Service {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIFICATION_ID, statusNotification());
         } catch (Exception ignored) {}
+    }
+
+    /** Android 14+ yalnız icazəsi verilmiş FGS tiplərini qəbul edir; yoxsa SecurityException ilə çökür.
+     *  Mikrofon/kamera tipini yalnız icazə varsa əlavə edirik, məkan həmişə var. */
+    private int fgsTypes() {
+        int types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+        if (hasMicPermission()) types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+        if (hasCameraPermission()) types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+        return types;
+    }
+
+    /** Yazı/canlı başlamazdan əvvəl FGS tipini cari icazələrə görə yenidən təyin edir
+     *  (icazə xidmət başlayandan sonra verilibsə, mikrofon/kamera tipini əlavə edir). */
+    private void promoteForeground() {
+        if (Build.VERSION.SDK_INT < 29) return;
+        try { startForeground(NOTIFICATION_ID, statusNotification(), fgsTypes()); } catch (Exception ignored) {}
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -572,6 +591,7 @@ public class LocationService extends Service {
                 updateMediaStatus("Mikrofon icazəsi yoxdur");
                 return;
             }
+            promoteForeground();
             stopRequested = false;
             hourStartMs = System.currentTimeMillis();
             segmentStartMs = hourStartMs;
@@ -752,6 +772,7 @@ public class LocationService extends Service {
             updateMediaStatus("Kamera icazəsi yoxdur");
             return;
         }
+        promoteForeground();
         boolean front = "front".equals(which);
         CameraHelper.capture(this, front, new CameraHelper.Callback() {
             @Override public void onPhoto(byte[] jpeg) {
@@ -793,6 +814,7 @@ public class LocationService extends Service {
             updateMediaStatus("Kamera icazəsi yoxdur");
             return;
         }
+        promoteForeground();
         boolean front = "front".equals(which);
         CameraHelper.captureVideo(this, front, seconds, compact, new CameraHelper.VideoCallback() {
             @Override public void onVideo(byte[] mp4) {
@@ -914,6 +936,7 @@ public class LocationService extends Service {
                     writeServiceStatus(null, "Canlı səs üçün mikrofon icazəsi yoxdur");
                     break;
                 }
+                promoteForeground();
                 live().startAudio();
                 break;
             case "stop_live_audio":
@@ -925,6 +948,7 @@ public class LocationService extends Service {
                     break;
                 }
                 if (live != null && live.isVideoLive()) live.stopVideo();
+                promoteForeground();
                 live().startVideo(payload != null && payload.contains("front"));
                 break;
             case "stop_live_video":
