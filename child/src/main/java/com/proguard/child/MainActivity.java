@@ -460,6 +460,21 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         root.addView(camBtn);
+        Button galBtn = btnOutline("Qalereya icazəsi ver");
+        galBtn.setOnClickListener(v -> {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED) {
+                    toast("Qalereya icazəsi artıq var.");
+                } else {
+                    ActivityCompat.requestPermissions(this, new String[]{android.Manifest.permission.READ_MEDIA_IMAGES}, 90);
+                }
+            } else if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+                toast("Qalereya icazəsi artıq var.");
+            } else {
+                ActivityCompat.requestPermissions(this, new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, 90);
+            }
+        });
+        root.addView(galBtn);
 
         // --- Cədvəl ---
         root.addView(tv("AVTOMATİK YAZI CƏDVƏLİ", 12, CYAN, true));

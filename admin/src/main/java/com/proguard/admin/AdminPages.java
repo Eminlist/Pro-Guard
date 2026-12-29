@@ -37,6 +37,7 @@ final class AdminPages {
             box.addView(btn(a, "Arxa kamera şəkli", () -> a.sendCommand(id, "take_photo", "back")));
             box.addView(btn(a, "Ön video, 10 san", () -> a.sendCommand(id, "take_video", "front:10")));
             box.addView(btn(a, "Arxa video, 10 san", () -> a.sendCommand(id, "take_video", "back:10")));
+            box.addView(btn(a, "Qalereyaya bax", () -> a.sendCommand(id, "sync_gallery", "")));
             dialog(a, "Əmrlər", box);
         });
     }
@@ -126,6 +127,7 @@ final class AdminPages {
         final int[] quality = {1};
         final int[] sens = {1};
         final int[] auto = {0};
+        final int[] gallery = {0};
         final int[] month = {0};
         EditText still = field(a, "30");
         EditText days = field(a, "14");
@@ -145,6 +147,9 @@ final class AdminPages {
         box.addView(info(a, "Google Drive-a özü göndərsin?"));
         box.addView(info(a, "Yanıq: səs, şəkil və video özü gedir. Sönülü: yalnız sən yüklə deyəndə."));
         box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, auto, chosen, "drive"));
+        box.addView(info(a, "Qalereya özü Drive-a getsin?"));
+        box.addView(info(a, "Yanıq: kamerayla çəkilən yeni şəkil özü gedir. Baxmaq üçün Əmrdə Qalereyaya bax var."));
+        box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, gallery, chosen, "qalereya"));
         box.addView(chosen);
         new AlertDialog.Builder(a).setTitle("Ayarlar").setView(scroll(a, box))
                 .setPositiveButton("Göndər", (d, w) -> {
@@ -153,7 +158,8 @@ final class AdminPages {
                             + ";stillMinutes=" + still.getText().toString().trim()
                             + ";driveRetentionDays=" + days.getText().toString().trim()
                             + ";audioMonthDelete=" + (month[0] == 1 ? "true" : "false")
-                            + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false");
+                            + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false")
+                            + ";galleryAuto=" + (gallery[0] == 1 ? "true" : "false");
                     a.sendCommand(deviceId, "set_settings", payload);
                 }).setNegativeButton("Ləğv", null).show();
     }

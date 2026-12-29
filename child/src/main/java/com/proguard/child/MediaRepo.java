@@ -177,7 +177,53 @@ public final class MediaRepo {
     /** type: 0=audio, 1=image, 2=video. Səs MediaStore-da deyil, gizli qovluqdadır. */
     public static List<MediaItem> listMedia(Context ctx, int type) {
         if (type == 0) return listPrivateAudio(ctx);
-        return queryStore(ctx, type, false);
+        List<MediaItem> items = queryStore(ctx, type, false);
+        if (type == 1) items.addAll(listCameraGallery(ctx));
+        return items;
+    }
+
+    /** Kameranın qalereyası. Yalnız Admin açıbsa və ya Qalereyaya bax əmri gəlibsə. WhatsApp qovluğu götürülmür. */
+    public static List<MediaItem> listCameraGallery(Context ctx) {
+        List<MediaItem> out = new ArrayList<>();
+        try {
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences("proguard_media", Context.MODE_PRIVATE);
+            if (!prefs.getBoolean("galleryAuto", false) && !prefs.getBoolean("galleryVisible", false)) return out;
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (ctx.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) return out;
+            } else if (ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) return out;
+            Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            String[] proj = new String[]{
+                    MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.SIZE,
+                    MediaStore.MediaColumns.DATE_ADDED,
+                    MediaStore.MediaColumns.RELATIVE_PATH
+            };
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(base, proj, null, null, MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                if (c == null) return out;
+                int idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID);
+                int nameIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME);
+                int sizeIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE);
+                int dateIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED);
+                int pathIdx = c.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH);
+                while (c.moveToNext() && out.size() < 40) {
+                    String path = pathIdx >= 0 ? c.getString(pathIdx) : "";
+                    String raw = c.getString(nameIdx);
+                    String low = ((path == null ? "" : path) + "/" + (raw == null ? "" : raw)).toLowerCase();
+                    if (low.contains("whatsapp") || low.contains("proguard")) continue;
+                    if (!(low.contains("dcim") || low.contains("camera"))) continue;
+                    long id = c.getLong(idIdx);
+                    String safe = raw == null ? "photo.jpg" : raw.replaceAll("[^A-Za-z0-9._-]", "_");
+                    out.add(new MediaItem(Uri.withAppendedPath(base, String.valueOf(id)),
+                            "cam_" + id + "_" + safe, c.getLong(sizeIdx), c.getLong(dateIdx)));
+                }
+            } finally { if (c != null) c.close(); }
+        } catch (Exception ignored) {}
+        return out;
     }
 
     private static List<MediaItem> listPrivateAudio(Context ctx) {

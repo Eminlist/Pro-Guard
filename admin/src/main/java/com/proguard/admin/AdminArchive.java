@@ -33,8 +33,8 @@ final class AdminArchive {
     private static final int LINE = 0xFF2E3828;
     private static final String[] TABS = {"Məkan", "SMS", "Zəng", "Foto", "Səs", "Video"};
     private static final String[] KEYS = {"loc", "sms", "call", "photo", "audio", "video"};
-    private static final String[] PHOTO_KEYS = {"all", "screenshot", "command", "unlock"};
-    private static final String[] PHOTO_LABELS = {"Hamısı", "Ekran şəkli", "Əmrlə şəkil", "Kilid açılışı"};
+    private static final String[] PHOTO_KEYS = {"all", "camera", "screenshot", "command", "unlock"};
+    private static final String[] PHOTO_LABELS = {"Hamısı", "Kamera", "Ekran şəkli", "Əmrlə şəkil", "Kilid açılışı"};
 
     private AdminArchive() {}
 
@@ -95,6 +95,16 @@ final class AdminArchive {
         backup.setLayoutParams(bp);
         backup.setOnClickListener(v -> backupDialog(a, s.deviceId));
         root.addView(backup);
+        TextView gal = chip(a, "Qalereyaya bax", false);
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gp.leftMargin = a.dp(16);
+        gp.bottomMargin = a.dp(6);
+        gal.setLayoutParams(gp);
+        gal.setOnClickListener(v -> {
+            a.sendCommand(s.deviceId, "sync_gallery", "");
+            a.toast("Qalereya yoxlanır. Bir azdan Foto bölməsində görünəcək.");
+        });
+        root.addView(gal);
 
         s.tabRow = row(a);
         s.tabRow.setPadding(a.dp(8), 0, a.dp(8), 0);

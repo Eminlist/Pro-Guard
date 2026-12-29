@@ -138,8 +138,9 @@ public class LocationService extends Service {
         @Override public void run() {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             boolean autoUpload = p.getBoolean("driveAutoUpload", false);
-            if (autoUpload && DriveUploader.hasDriveAccess(LocationService.this)) {
-                DriveUploader.uploadPending(LocationService.this);
+            if (DriveUploader.hasDriveAccess(LocationService.this)) {
+                if (autoUpload) DriveUploader.uploadPending(LocationService.this);
+                if (p.getBoolean("galleryAuto", false)) uploadNewGallery();
             }
             handler.postDelayed(this, 5 * 60 * 1000L);
         }
@@ -970,10 +971,37 @@ public class LocationService extends Service {
                         }
                     }
                     e.commit();
+                    pushMediaList();
                 } catch (Exception ignored) {}
                 break;
             }
+            case "sync_gallery":
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("galleryVisible", true).apply();
+                pushMediaList();
+                if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("galleryAuto", false)) uploadNewGallery();
+                writeServiceStatus("Qalereya yoxlanır", null);
+                break;
         }
+    }
+
+    private void uploadNewGallery() {
+        new Thread(() -> {
+            try {
+                if (!DriveUploader.hasDriveAccess(this)) return;
+                java.util.Set<String> done = DriveUploader.uploadedNames(this);
+                int sent = 0;
+                for (MediaRepo.MediaItem item : MediaRepo.listCameraGallery(this)) {
+                    if (item.name == null || done.contains(item.name) || sent >= 5) continue;
+                    String id = DriveUploader.uploadMediaUri(this, item.uri, item.name, MediaRepo.imageMimeFor(item.name));
+                    DriveUploader.remember(this, item.name);
+                    DriveUploader.noteUpload(this, item.name, id, "photo");
+                    sent++;
+                }
+                if (sent > 0) writeServiceStatus(sent + " qalereya şəkli Drive-a getdi.", null);
+            } catch (Exception e) {
+                writeServiceStatus("Qalereya yüklənmədi", e.getMessage());
+            }
+        }, "proguard-gallery").start();
     }
 
     private void applyBlock(String pkg, boolean blocked) {
@@ -1004,10 +1032,16 @@ public class LocationService extends Service {
                 all.addAll(MediaRepo.listMedia(LocationService.this, 2));
                 // Ən yenilər başda olsun (dateAdded DESC)
                 all.sort((a, b) -> Long.compare(b.dateAddedSec, a.dateAddedSec));
+                List<MediaRepo.MediaItem> picked = new ArrayList<>();
+                int own = 0, cam = 0;
+                for (MediaRepo.MediaItem it : all) {
+                    boolean gallery = it.name != null && it.name.startsWith("cam_");
+                    if (gallery) { if (cam >= 25) continue; cam++; }
+                    else { if (own >= 25) continue; own++; }
+                    picked.add(it);
+                }
                 List<Map<String, Object>> items = new ArrayList<>();
-                int limit = Math.min(all.size(), 30);
-                for (int i = 0; i < limit; i++) {
-                    MediaRepo.MediaItem it = all.get(i);
+                for (MediaRepo.MediaItem it : picked) {
                     if (it.name == null) continue;
                     Map<String, Object> m = new HashMap<>();
                     m.put("name", it.name);
