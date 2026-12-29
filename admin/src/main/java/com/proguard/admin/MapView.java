@@ -34,10 +34,12 @@ public class MapView extends View {
 
     public double[] getCenter() { return new double[]{centerLat, centerLng}; }
 
-    public void setDevice(JSONObject d, JSONArray h) {
+    public void setDevice(JSONObject d, JSONArray h) { updateDevice(d, h, true); }
+
+    public void updateDevice(JSONObject d, JSONArray h, boolean moveCamera) {
         this.device = d; this.history = h;
         if (d != null) this.zones = d.optJSONArray("zones");
-        if (d != null && d.has("lat") && !d.isNull("lat")) {
+        if (moveCamera && d != null && d.has("lat") && !d.isNull("lat")) {
             centerLat = d.optDouble("lat"); centerLng = d.optDouble("lng");
         }
         invalidate();
@@ -112,7 +114,6 @@ public class MapView extends View {
             }
         }
 
-        // trail
         if (history != null && history.length() > 1) {
             paint.setColor(Color.parseColor("#00C2FF"));
             paint.setStrokeWidth(5);
@@ -128,7 +129,6 @@ public class MapView extends View {
             paint.setStyle(Paint.Style.FILL);
         }
 
-        // geofence zones
         if (zones != null) {
             double mpp = 156543.03392 * Math.cos(Math.toRadians(centerLat)) / Math.pow(2, zoom);
             for (int i = 0; i < zones.length(); i++) {
@@ -151,11 +151,9 @@ public class MapView extends View {
             }
         }
 
-        // device marker
         if (device != null && device.has("lat") && !device.isNull("lat")) {
             float[] s = toScreen(device.optDouble("lat"), device.optDouble("lng"));
             float accM = (float) device.optDouble("accuracy", 0);
-            // accuracy circle approx: meters -> pixels
             double mpp = 156543.03392 * Math.cos(Math.toRadians(centerLat)) / Math.pow(2, zoom);
             float r = mpp > 0 ? (float) (accM / mpp) : 0;
             if (r > 4 && r < 800) {
@@ -168,7 +166,6 @@ public class MapView extends View {
             canvas.drawCircle(s[0], s[1], 14, paint);
             paint.setColor(Color.parseColor("#00C2FF"));
             canvas.drawCircle(s[0], s[1], 8, paint);
-            // bearing arrow
             float brg = (float) device.optDouble("bearing", -1);
             if (brg >= 0) {
                 double rad = Math.toRadians(brg);
@@ -204,17 +201,13 @@ public class MapView extends View {
                 if (!moved) {
                     long held = System.currentTimeMillis() - downTime;
                     if (held >= 600 && zonePickListener != null) {
-                        // long-press: pick point for new zone
                         double[] c = world(centerLat, centerLng, zoom);
                         double[] ll = latLngFromWorld(c[0] + (e.getX() - getWidth() / 2.0),
                                                       c[1] + (e.getY() - getHeight() / 2.0), zoom);
                         zonePickListener.onZonePicked(ll[0], ll[1]);
-                    } else {
-                        // tap = recenter on device
-                        if (device != null && device.has("lat") && !device.isNull("lat")) {
-                            centerLat = device.optDouble("lat"); centerLng = device.optDouble("lng");
-                            invalidate();
-                        }
+                    } else if (device != null && device.has("lat") && !device.isNull("lat")) {
+                        centerLat = device.optDouble("lat"); centerLng = device.optDouble("lng");
+                        invalidate();
                     }
                 }
                 break;

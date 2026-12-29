@@ -5,7 +5,7 @@ on:
       version:
         description: "Release versiyası"
         required: false
-        default: "0.8.0"
+        default: "0.9.0"
         type: string
 permissions:
   contents: write
@@ -14,16 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Restore Admin MainActivity
-        run: |
-          set -euo pipefail
-          TARGET="admin/src/main/java/com/proguard/admin/MainActivity.java"
-          if [ -f tools/MainActivity_part1.txt ] && [ -f tools/MainActivity_part2.txt ]; then
-            cat tools/MainActivity_part1.txt tools/MainActivity_part2.txt > "$TARGET"
-            echo "Restored Admin MainActivity: $(wc -c < "$TARGET") bytes"
-            grep -q "class MainActivity" "$TARGET"
-            grep -q "sendCommand" "$TARGET"
-          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -51,9 +41,6 @@ jobs:
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$KEYSTORE_B64" || { echo "Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
@@ -79,12 +66,10 @@ jobs:
           tag_name: v${{ inputs.version }}
           name: ProGuard ${{ inputs.version }}
           body: |
-            ProGuard v0.8.0
+            ProGuard v0.9.0
 
-            - Canlı GPS, zonalar, batareya
-            - Səs yazısı, şəkil, video
-            - Drive yükləmə, Telegram
-            - Firebase + OTA yeniləmə
+            Admin xəritə ekranı: koordinat, sürət, batareya.
+            Əmrlər, məlumat, marşrut, fayllar.
           draft: false
           prerelease: true
           make_latest: true
