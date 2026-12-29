@@ -83,6 +83,8 @@ public class LocationService extends Service {
     private LiveStreamer live;
     private boolean running = false;
     private long lastUsageSent = 0;
+    private long lastHistoryMs = 0;
+    private static final long HISTORY_MIN_INTERVAL_MS = 60L * 1000L;
     private long lastMovementMs = 0;
     private double lastLat = 0, lastLng = 0;
     private boolean stillAlertSent = false;
@@ -108,6 +110,8 @@ public class LocationService extends Service {
     private String commandResult = "İcra olundu";
 
     private void takeCommands(Iterable<com.google.firebase.firestore.DocumentSnapshot> docs) {
+        // İcra olunan əmrlər onsuz da done=true ilə işarələnib sorğudan çıxır; dedup seti şişməsin.
+        if (takenCommands.size() > 1000) takenCommands.clear();
         for (com.google.firebase.firestore.DocumentSnapshot doc : docs) {
             if (Boolean.TRUE.equals(doc.getBoolean("done"))) continue;
             if (!takenCommands.add(doc.getId())) continue;
@@ -136,7 +140,8 @@ public class LocationService extends Service {
                         .collection("commands").whereEqualTo("done", false).get()
                         .addOnSuccessListener(snap -> takeCommands(snap.getDocuments()));
             }
-            handler.postDelayed(this, 1500);
+            // Real-time listener (commandReg) əmrləri ani gətirir; bu yalnız ehtiyat sorğudur.
+            handler.postDelayed(this, 15000);
         }
     };
 
@@ -196,7 +201,7 @@ public class LocationService extends Service {
             nm.createNotificationChannel(quiet);
             nm.createNotificationChannel(new NotificationChannel(MEDIA_CHANNEL, "Pro Guard səs yazısı", NotificationManager.IMPORTANCE_LOW));
         }
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, statusNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, statusNotification(), fgsTypes());
         else startForeground(NOTIFICATION_ID, statusNotification());
         fused = LocationServices.getFusedLocationProviderClient(this);
         lastMovementMs = System.currentTimeMillis();
@@ -232,6 +237,22 @@ public class LocationService extends Service {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIFICATION_ID, statusNotification());
         } catch (Exception ignored) {}
+    }
+
+    /** Android 14+ yalnız icazəsi verilmiş FGS tiplərini qəbul edir; yoxsa SecurityException ilə çökür.
+     *  Mikrofon/kamera tipini yalnız icazə varsa əlavə edirik, məkan həmişə var. */
+    private int fgsTypes() {
+        int types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+        if (hasMicPermission()) types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+        if (hasCameraPermission()) types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+        return types;
+    }
+
+    /** Yazı/canlı başlamazdan əvvəl FGS tipini cari icazələrə görə yenidən təyin edir
+     *  (icazə xidmət başlayandan sonra verilibsə, mikrofon/kamera tipini əlavə edir). */
+    private void promoteForeground() {
+        if (Build.VERSION.SDK_INT < 29) return;
+        try { startForeground(NOTIFICATION_ID, statusNotification(), fgsTypes()); } catch (Exception ignored) {}
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -340,11 +361,15 @@ public class LocationService extends Service {
         FirebaseFirestore.getInstance().collection("devices").document(uid).update(data)
                 .addOnFailureListener(e -> writeServiceStatus(null, "Məkan göndərilə bilmədi: " + e.getMessage()))
                 .addOnSuccessListener(r -> { if (lastError != null) { lastError = null; writeServiceStatus("Xidmət işləyir", null); } });
-        Map<String, Object> hist = new HashMap<>();
-        hist.put("lat", lat);
-        hist.put("lng", lng);
-        hist.put("ts", Timestamp.now());
-        FirebaseFirestore.getInstance().collection("devices").document(uid).collection("history").add(hist);
+        // Tarixçə ən çox 60s-də bir yazılır — alt-kolleksiyanın sonsuz böyüməsinin və xərcin qarşısını alır.
+        if (now - lastHistoryMs >= HISTORY_MIN_INTERVAL_MS) {
+            lastHistoryMs = now;
+            Map<String, Object> hist = new HashMap<>();
+            hist.put("lat", lat);
+            hist.put("lng", lng);
+            hist.put("ts", Timestamp.now());
+            FirebaseFirestore.getInstance().collection("devices").document(uid).collection("history").add(hist);
+        }
         checkGeofences(lat, lng);
     }
 
@@ -519,11 +544,7 @@ public class LocationService extends Service {
                 handler.postDelayed(this::checkSchedule, 60000);
                 return;
             }
-            int startMin = p.getInt("scheduleStartMin", 8 * 60);
-            int endMin = p.getInt("scheduleEndMin", 17 * 60);
-            java.util.Calendar cal = java.util.Calendar.getInstance();
-            int nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
-            boolean should = nowMin >= startMin && nowMin < endMin;
+            boolean should = isInSchedule(p); // saat aralığı + seçilmiş günlər (scheduleDaysMask)
             if (should && !recorderRunning && !audioActive) {
                 startRecordingInternal("schedule");
             } else if (!should && recorderRunning && audioActive) {
@@ -570,6 +591,7 @@ public class LocationService extends Service {
                 updateMediaStatus("Mikrofon icazəsi yoxdur");
                 return;
             }
+            promoteForeground();
             stopRequested = false;
             hourStartMs = System.currentTimeMillis();
             segmentStartMs = hourStartMs;
@@ -750,6 +772,7 @@ public class LocationService extends Service {
             updateMediaStatus("Kamera icazəsi yoxdur");
             return;
         }
+        promoteForeground();
         boolean front = "front".equals(which);
         CameraHelper.capture(this, front, new CameraHelper.Callback() {
             @Override public void onPhoto(byte[] jpeg) {
@@ -791,6 +814,7 @@ public class LocationService extends Service {
             updateMediaStatus("Kamera icazəsi yoxdur");
             return;
         }
+        promoteForeground();
         boolean front = "front".equals(which);
         CameraHelper.captureVideo(this, front, seconds, compact, new CameraHelper.VideoCallback() {
             @Override public void onVideo(byte[] mp4) {
@@ -912,6 +936,7 @@ public class LocationService extends Service {
                     writeServiceStatus(null, "Canlı səs üçün mikrofon icazəsi yoxdur");
                     break;
                 }
+                promoteForeground();
                 live().startAudio();
                 break;
             case "stop_live_audio":
@@ -923,6 +948,7 @@ public class LocationService extends Service {
                     break;
                 }
                 if (live != null && live.isVideoLive()) live.stopVideo();
+                promoteForeground();
                 live().startVideo(payload != null && payload.contains("front"));
                 break;
             case "stop_live_video":
@@ -1190,10 +1216,12 @@ public class LocationService extends Service {
         } catch (Exception ignored) {}
     }
 
-    /** 60 saniyədə bir məcburi məkan (hərəkət olmasa da). */
+    /** Fused onLocationResult onsuz da 30s-də bir məkan göndərir; bu, yalnız uzun fasilə
+     *  üçün ehtiyat nəbzdir. Hər 5 dəqiqə bir — HIGH_ACCURACY çağırışını ikiqat batareya
+     *  sərfindən qoruyur. */
     private void forcedLocationLoop() {
         forceLocationPush("periodic");
-        handler.postDelayed(this::forcedLocationLoop, 60000);
+        handler.postDelayed(this::forcedLocationLoop, 5 * 60 * 1000L);
     }
 
     private void forceLocationPush(String reason) {

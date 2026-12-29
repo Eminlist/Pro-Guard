@@ -159,7 +159,7 @@ public final class Updater {
 
     private static void copy(InputStream in, OutputStream out, MessageDigest sha) throws IOException {
         byte[] b = new byte[65536];
-        for (int n; (n = in.read(b)) > 0; ) {
+        for (int n; (n = in.read(b)) != -1; ) {
             out.write(b, 0, n);
             if (sha != null) sha.update(b, 0, n);
         }
