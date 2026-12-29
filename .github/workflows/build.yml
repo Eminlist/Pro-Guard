@@ -134,16 +134,17 @@ jobs:
           NAME: ${{ steps.v.outputs.name }}
         run: |
           set -euo pipefail
+          VER="v$NAME"
+          cp out/proguard-child.apk "out/ProGuard-Child-$NAME.apk"
+          cp out/proguard-admin.apk "out/ProGuard-Admin-$NAME.apk"
+          gh release view "$VER" >/dev/null 2>&1 || gh release create "$VER" --target "$GITHUB_SHA" --title "ProGuard $NAME" --notes-file notes.md --latest=false
+          gh release upload "$VER" "out/ProGuard-Child-$NAME.apk" "out/ProGuard-Admin-$NAME.apk" out/proguard-child.json out/proguard-admin.json
+          gh release edit "$VER" --title "ProGuard $NAME" --notes-file notes.md --latest=false
           if [ "$TAG" = "test" ]; then KIND="--prerelease --latest=false"; else KIND="--latest"; fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "ProGuard" --notes-file notes.md $KIND
           for f in proguard-child.apk proguard-child.json proguard-admin.apk proguard-admin.json ProGuard-Child.apk ProGuard-Admin.apk; do
             gh release delete-asset "$TAG" "$f" --yes >/dev/null 2>&1 || true
           done
-          gh release upload "$TAG" out/proguard-child.apk out/proguard-child.json out/proguard-admin.apk out/proguard-admin.json out/ProGuard-Child.apk out/ProGuard-Admin.apk
+          sleep 8
+          gh release upload "$TAG" out/proguard-child.apk out/proguard-child.json out/proguard-admin.apk out/proguard-admin.json
           gh release edit "$TAG" --title "ProGuard" --notes-file notes.md
-          VER="v$NAME"
-          cp out/ProGuard-Child.apk "out/ProGuard-Child-$NAME.apk"
-          cp out/ProGuard-Admin.apk "out/ProGuard-Admin-$NAME.apk"
-          gh release view "$VER" >/dev/null 2>&1 || gh release create "$VER" --target "$GITHUB_SHA" --title "ProGuard $NAME" --notes-file notes.md --latest=false
-          gh release upload "$VER" "out/ProGuard-Child-$NAME.apk" "out/ProGuard-Admin-$NAME.apk" out/proguard-child.json out/proguard-admin.json
-          gh release edit "$VER" --title "ProGuard $NAME" --notes-file notes.md --latest=false
