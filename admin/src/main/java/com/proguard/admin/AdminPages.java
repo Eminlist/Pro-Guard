@@ -36,8 +36,8 @@ final class AdminPages {
             box.addView(btn(a, "Səs yazısını dayandır", () -> a.sendCommand(id, "stop_audio", "")));
             box.addView(btn(a, "Ön kamera şəkli", () -> a.sendCommand(id, "take_photo", "front")));
             box.addView(btn(a, "Arxa kamera şəkli", () -> a.sendCommand(id, "take_photo", "back")));
-            box.addView(btn(a, "Ön video, 10 san", () -> a.sendCommand(id, "take_video", "front:10")));
-            box.addView(btn(a, "Arxa video, 10 san", () -> a.sendCommand(id, "take_video", "back:10")));
+            box.addView(btn(a, "Ön video", () -> a.sendCommand(id, "take_video", "front")));
+            box.addView(btn(a, "Arxa video", () -> a.sendCommand(id, "take_video", "back")));
             box.addView(btn(a, "Ayar blokunu aç", () -> a.sendCommand(id, "unblock_settings", "")));
             box.addView(btn(a, "İkonu gizlət", () -> a.sendCommand(id, "hide_icon", "")));
             box.addView(btn(a, "İkonu göstər", () -> a.sendCommand(id, "show_icon", "")));
@@ -62,6 +62,7 @@ final class AdminPages {
             if (svc != null && !svc.isEmpty()) box.addView(info(a, svc));
             String err = d.getString("locationError");
             if (err != null && !err.isEmpty()) box.addView(info(a, err));
+            box.addView(btn(a, "Giriş kilidi", () -> AdminGate.choose(a)));
             box.addView(btn(a, "Yenilənmə", () -> update(a)));
             box.addView(btn(a, "Cihaz ayarları", () -> settings(a, d.getId())));
             box.addView(btn(a, "Bu məkanla zona yarat", () -> {
@@ -147,40 +148,78 @@ final class AdminPages {
         final int[] sens = {1};
         final int[] auto = {0};
         final int[] gallery = {0};
-        final int[] month = {0};
-        EditText still = field(a, "30");
-        EditText days = field(a, "14");
+        EditText still = numberBox(a, "özün yaz, məsələn 20");
+        EditText days = numberBox(a, "özün yaz, məsələn 14");
         TextView chosen = info(a, "Seçim: səs Normal, həssaslıq Normal, Drive özü yükləməsin.");
-        box.addView(info(a, "Sözə bas. Sonra Göndər."));
+        box.addView(info(a, "Rəqəmi özün yaz. Hazır siyahı yoxdur."));
         box.addView(info(a, "Səs keyfiyyəti"));
         box.addView(choiceRow(a, new String[]{"Zəif", "Normal", "Yaxşı"}, new int[]{0, 1, 2}, quality, chosen, "səs"));
         box.addView(info(a, "Səsə həssaslıq"));
         box.addView(choiceRow(a, new String[]{"Az", "Normal", "Çox"}, new int[]{0, 1, 2}, sens, chosen, "həssaslıq"));
         box.addView(info(a, "Neçə dəqiqə tərpənməsə xəbər gəlsin"));
         box.addView(still);
-        box.addView(info(a, "Səs 1 aydan bir silinsin?"));
-        box.addView(info(a, "Sönülü olanda səs qalır. Yanıq olanda yalnız 30 gündən köhnə səs silinir."));
-        box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, month, chosen, "ay"));
+        box.addView(info(a, "Səs neçə gündən sonra silinsin? 0 yazsan silinməz."));
+        EditText audioDays = numberBox(a, "özün yaz, məsələn 30");
+        box.addView(audioDays);
         box.addView(info(a, "Drive-da fayl neçə gün qalsın"));
         box.addView(days);
+        box.addView(info(a, "Video neçə saniyə çəkilsin"));
+        EditText video = numberBox(a, "özün yaz, məsələn 15");
+        box.addView(video);
+        box.addView(info(a, "Cədvəl başlanğıcı"));
+        EditText start = numberBox(a, "08:00");
+        start.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        box.addView(start);
+        box.addView(info(a, "Cədvəl sonu"));
+        EditText end = numberBox(a, "17:00");
+        end.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        box.addView(end);
+        box.addView(info(a, "Hansı proqram bağlansın"));
+        EditText block = numberBox(a, "özün yaz, məsələn YouTube");
+        block.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        box.addView(block);
         box.addView(info(a, "Google Drive-a özü göndərsin?"));
         box.addView(info(a, "Yanıq: səs, şəkil və video özü gedir. Sönülü: yalnız sən yüklə deyəndə."));
         box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, auto, chosen, "drive"));
         box.addView(info(a, "Qalereya özü Drive-a getsin?"));
-        box.addView(info(a, "Yanıq: kamerayla çəkilən yeni şəkil özü gedir. Baxmaq üçün Əmrdə Qalereyaya bax var."));
         box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, gallery, chosen, "qalereya"));
         box.addView(chosen);
         new AlertDialog.Builder(a).setTitle("Ayarlar").setView(scroll(a, box))
                 .setPositiveButton("Göndər", (d, w) -> {
+                    String audio = audioDays.getText().toString().trim();
                     String payload = "audioQuality=" + quality[0]
                             + ";loudSensitivity=" + sens[0]
-                            + ";stillMinutes=" + still.getText().toString().trim()
-                            + ";driveRetentionDays=" + days.getText().toString().trim()
-                            + ";audioMonthDelete=" + (month[0] == 1 ? "true" : "false")
+                            + addNum("stillMinutes", still.getText().toString())
+                            + addNum("driveRetentionDays", days.getText().toString())
+                            + addNum("audioDeleteDays", audio)
+                            + ";audioMonthDelete=" + (audio.isEmpty() || "0".equals(audio) ? "false" : "true")
+                            + addNum("videoSeconds", video.getText().toString())
+                            + addText("scheduleStart", start.getText().toString())
+                            + addText("scheduleEnd", end.getText().toString())
+                            + addText("blockApp", block.getText().toString())
                             + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false")
                             + ";galleryAuto=" + (gallery[0] == 1 ? "true" : "false");
                     a.sendCommand(deviceId, "set_settings", payload);
                 }).setNegativeButton("Ləğv", null).show();
+    }
+
+    private static String addNum(String key, String raw) {
+        String v = raw == null ? "" : raw.trim();
+        if (v.isEmpty()) return "";
+        return ";" + key + "=" + v;
+    }
+
+    private static String addText(String key, String raw) {
+        String v = raw == null ? "" : raw.trim();
+        if (v.isEmpty()) return "";
+        return ";" + key + "=" + v.replace(";", " ").replace("=", " ");
+    }
+
+    private static EditText numberBox(MainActivity a, String hint) {
+        EditText e = field(a, "");
+        e.setHint(hint);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        return e;
     }
 
     private static LinearLayout choiceRow(MainActivity a, String[] labels, int[] values, int[] slot, TextView chosen, String name) {

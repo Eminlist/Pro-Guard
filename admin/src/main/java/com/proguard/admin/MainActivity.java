@@ -60,6 +60,7 @@ public class MainActivity extends AppCompatActivity {
     MapView map;
     boolean cameraLocked;
     TextView latLine, lngLine, speedLine, chargeLine, batLine, devicePill, mailLine;
+    boolean gateOpen;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -77,14 +78,14 @@ public class MainActivity extends AppCompatActivity {
                     if (acc != null && acc.getIdToken() != null) {
                         AuthCredential cred = GoogleAuthProvider.getCredential(acc.getIdToken(), null);
                         auth.signInWithCredential(cred).addOnCompleteListener(t -> {
-                            if (t.isSuccessful()) showDashboard();
+                            if (t.isSuccessful()) AdminGate.enter(this);
                             else toast("Google girişi alınmadı: " + msgOf(t.getException()));
                         });
                     }
                 } catch (Exception e) { toast("Google girişi alınmadı: " + e.getMessage()); }
             }
         });
-        if (auth.getCurrentUser() != null) showDashboard();
+        if (auth.getCurrentUser() != null) AdminGate.enter(this);
         else AdminChrome.auth(this);
     }
 
@@ -113,10 +114,10 @@ public class MainActivity extends AppCompatActivity {
         String pw = pass.getText().toString();
         if (em.isEmpty() || pw.length() < 6) { toast("E-poçt və ən azı 6 simvolluq şifrə daxil et."); return; }
         if (create) auth.createUserWithEmailAndPassword(em, pw).addOnCompleteListener(t -> {
-            if (t.isSuccessful()) showDashboard(); else toast("Hesab yaradılmadı: " + msgOf(t.getException()));
+            if (t.isSuccessful()) AdminGate.enter(this); else toast("Hesab yaradılmadı: " + msgOf(t.getException()));
         });
         else auth.signInWithEmailAndPassword(em, pw).addOnCompleteListener(t -> {
-            if (t.isSuccessful()) showDashboard(); else toast("Giriş alınmadı: " + msgOf(t.getException()));
+            if (t.isSuccessful()) AdminGate.enter(this); else toast("Giriş alınmadı: " + msgOf(t.getException()));
         });
     }
 
@@ -195,6 +196,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     void logout() {
+        gateOpen = false;
         if (devicesReg != null) devicesReg.remove();
         for (ListenerRegistration r : alertsRegs.values()) r.remove();
         alertsRegs.clear();

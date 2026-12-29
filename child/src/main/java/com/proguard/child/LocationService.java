@@ -875,6 +875,7 @@ public class LocationService extends Service {
                         try { secs = Integer.parseInt(parts[1].trim()); } catch (Exception ignored) {}
                     }
                 }
+                if (secs <= 0) secs = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("videoSeconds", 10);
                 boolean compact = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("backupCompressVideo", false);
                 captureVideoInternal(which, secs, compact);
                 break;
@@ -979,12 +980,16 @@ public class LocationService extends Service {
                 // payload: key=value;key=value
                 try {
                     SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+                    String blockName = "";
                     if (payload != null && !payload.isEmpty()) {
                         for (String pair : payload.split(";")) {
                             String[] kv = pair.split("=", 2);
                             if (kv.length != 2) continue;
                             String k = kv[0].trim();
                             String v = kv[1].trim();
+                            if ("scheduleStart".equals(k)) { e.putInt("scheduleStartMin", clockToMin(v)); continue; }
+                            if ("scheduleEnd".equals(k)) { e.putInt("scheduleEndMin", clockToMin(v)); continue; }
+                            if ("blockApp".equals(k)) { blockName = v; continue; }
                             if ("true".equals(v) || "false".equals(v)) e.putBoolean(k, Boolean.parseBoolean(v));
                             else {
                                 try { e.putInt(k, Integer.parseInt(v)); }
@@ -993,6 +998,11 @@ public class LocationService extends Service {
                         }
                     }
                     e.commit();
+                    if (!blockName.isEmpty()) {
+                        String pkg = findPackage(blockName);
+                        if (pkg == null) writeServiceStatus(null, "Proqram tapılmadı: " + blockName);
+                        else applyBlock(pkg, true);
+                    }
                     pushMediaList();
                 } catch (Exception ignored) {}
                 break;
@@ -1202,11 +1212,13 @@ public class LocationService extends Service {
     }
 
     private void purgeOldMedia() {
-        if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("audioMonthDelete", false)) return;
+        android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int days = p.getInt("audioDeleteDays", p.getBoolean("audioMonthDelete", false) ? 30 : 0);
+        if (days <= 0) return;
         if (DriveUploader.hasDriveAccess(this)) {
             try { DriveUploader.uploadPending(this); } catch (Exception ignored) {}
         }
-        final long cutoff = System.currentTimeMillis() / 1000L - 30L * 24L * 3600L;
+        final long cutoff = System.currentTimeMillis() / 1000L - days * 24L * 3600L;
         new Thread(() -> {
             int removed = 0;
             try {
@@ -1217,8 +1229,47 @@ public class LocationService extends Service {
                     }
                 }
             } catch (Exception ignored) {}
-            if (removed > 0) writeServiceStatus("1 aydan köhnə " + removed + " səs silindi.", null);
+            if (removed > 0) writeServiceStatus(days + " gündən köhnə " + removed + " səs silindi.", null);
         }, "proguard-purge").start();
+    }
+
+    private static int clockToMin(String v) {
+        try {
+            String[] p = v.split(":");
+            int h = Integer.parseInt(p[0].trim());
+            int m = p.length > 1 ? Integer.parseInt(p[1].trim()) : 0;
+            if (h < 0 || h > 23 || m < 0 || m > 59) return 8 * 60;
+            return h * 60 + m;
+        } catch (Exception e) { return 8 * 60; }
+    }
+
+    private String findPackage(String name) {
+        String q = name.trim().toLowerCase(java.util.Locale.US);
+        if (q.isEmpty()) return null;
+        if (q.contains(".")) {
+            try {
+                getPackageManager().getApplicationInfo(name.trim(), 0);
+                return name.trim();
+            } catch (Exception ignored) {}
+        }
+        try {
+            android.app.usage.UsageStatsManager usm = (android.app.usage.UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+            if (usm == null) return null;
+            long now = System.currentTimeMillis();
+            java.util.List<android.app.usage.UsageStats> stats = usm.queryUsageStats(
+                    android.app.usage.UsageStatsManager.INTERVAL_DAILY, now - 7L * 24L * 3600L * 1000L, now);
+            if (stats == null) return null;
+            for (android.app.usage.UsageStats s : stats) {
+                String pkg = s.getPackageName();
+                if (pkg == null) continue;
+                String label = pkg;
+                try {
+                    label = String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)));
+                } catch (Exception ignored) {}
+                if (label.toLowerCase(java.util.Locale.US).contains(q) || pkg.toLowerCase(java.util.Locale.US).contains(q)) return pkg;
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     private void statusHeartbeat() {
