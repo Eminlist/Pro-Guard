@@ -29,6 +29,9 @@ public final class BackupPrep {
         new Thread(() -> {
             try {
                 if (!DriveUploader.hasDriveAccess(app)) return;
+                // Data qənaəti: avtomatik yükləmə default olaraq yalnız Wi-Fi-da.
+                // Mobil datada yalnız uploadWifiOnly söndürülübsə və aylıq limit aşılmayıbsa.
+                if (!DataMeter.canUploadNow(app, false)) return;
                 android.content.SharedPreferences p = app.getSharedPreferences("proguard_media", Context.MODE_PRIVATE);
                 boolean keepQuality = p.getBoolean("backupKeepQuality", true);
                 boolean categories = p.getBoolean("backupKeepCategories", true);
@@ -58,6 +61,7 @@ public final class BackupPrep {
                 if (shrink && "photo".equals(kind)) data = shrinkJpeg(data);
                 String folder = categories ? folderFor(item.name, kind) : null;
                 String id = DriveUploader.uploadBytes(app, data, item.name, mime, folder);
+                DataMeter.recordBytes(app, data.length);
                 DriveUploader.remember(app, item.name);
                 DriveUploader.noteUpload(app, item.name, id, kind);
             } catch (Exception ignored) {}
@@ -95,6 +99,7 @@ public final class BackupPrep {
                     String name = "proguard_video_" + e.getKey() + "_merged.mp4";
                     String folder = categories ? "Video" : null;
                     String id = DriveUploader.uploadBytes(app, data, name, "video/mp4", folder);
+                    DataMeter.recordBytes(app, data.length);
                     DriveUploader.remember(app, name);
                     DriveUploader.noteUpload(app, name, id, "video");
                     for (MediaRepo.MediaItem item : group) DriveUploader.remember(app, item.name);
@@ -114,6 +119,7 @@ public final class BackupPrep {
             byte[] data = read(app, item.uri);
             String folder = categories ? "Video" : null;
             String id = DriveUploader.uploadBytes(app, data, item.name, MediaRepo.videoMimeFor(item.name), folder);
+            DataMeter.recordBytes(app, data.length);
             DriveUploader.remember(app, item.name);
             DriveUploader.noteUpload(app, item.name, id, "video");
         } catch (Exception ignored) {}

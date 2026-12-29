@@ -381,6 +381,7 @@ public class MainActivity extends AppCompatActivity {
                             : "video_taken".equals(type) ? "Video çəkildi"
                             : "loud_sound".equals(type) ? "Yüksək səs"
                             : "still".equals(type) ? "Uzun hərəkətsizlik"
+                            : "data_warn".equals(type) ? "Mobil data aylıq limitə yaxınlaşır"
                             : "Xəbərdarlıq: " + type;
                     recentAlerts.add(0, text);
                     if (recentAlerts.size() > 8) recentAlerts.remove(recentAlerts.size() - 1);

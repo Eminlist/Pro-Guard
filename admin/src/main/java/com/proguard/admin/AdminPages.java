@@ -28,23 +28,34 @@ final class AdminPages {
         a.requireDevice(d -> {
             String id = d.getId();
             LinearLayout box = sheet(a);
+
+            box.addView(section(a, "CANLI"));
             box.addView(btn(a, "Canlı bax və qulaq as", () -> AdminLive.open(a, id)));
-            box.addView(btn(a, "Məkanı yenilə", () -> a.sendCommand(id, "locate", "")));
-            box.addView(btn(a, "Zəng et", () -> a.sendCommand(id, "ring", "")));
-            box.addView(btn(a, "Telefonu kilidlə", () -> a.sendCommand(id, "lock", "")));
+
+            box.addView(section(a, "SƏS YAZISI"));
             box.addView(btn(a, "Səs yazısını başlat", () -> a.sendCommand(id, "start_audio", "")));
             box.addView(btn(a, "Səs yazısını dayandır", () -> a.sendCommand(id, "stop_audio", "")));
+
+            box.addView(section(a, "ŞƏKİL VƏ VİDEO"));
             box.addView(btn(a, "Ön kamera şəkli", () -> a.sendCommand(id, "take_photo", "front")));
             box.addView(btn(a, "Arxa kamera şəkli", () -> a.sendCommand(id, "take_photo", "back")));
             box.addView(btn(a, "Ön video", () -> a.sendCommand(id, "take_video", "front")));
             box.addView(btn(a, "Arxa video", () -> a.sendCommand(id, "take_video", "back")));
+
+            box.addView(section(a, "TELEFON"));
+            box.addView(btn(a, "Məkanı yenilə", () -> a.sendCommand(id, "locate", "")));
+            box.addView(btn(a, "Zəng et (səs çıxsın)", () -> a.sendCommand(id, "ring", "")));
+            box.addView(btn(a, "Telefonu kilidlə", () -> a.sendCommand(id, "lock", "")));
+
+            box.addView(section(a, "NƏZARƏT"));
             box.addView(btn(a, "Ayar blokunu aç", () -> a.sendCommand(id, "unblock_settings", "")));
+            box.addView(btn(a, "Qalereyaya bax", () -> a.sendCommand(id, "sync_gallery", "")));
+            box.addView(btn(a, "Child-ı aç", () -> a.sendCommand(id, "open_app", "")));
             box.addView(btn(a, "İkonu gizlət", () -> a.sendCommand(id, "hide_icon", "")));
             box.addView(btn(a, "İkonu göstər", () -> a.sendCommand(id, "show_icon", "")));
-            box.addView(btn(a, "Child-ı aç", () -> a.sendCommand(id, "open_app", "")));
             box.addView(btn(a, "Bildirişi sakit et", () -> a.sendCommand(id, "quiet_notification", "")));
             box.addView(btn(a, "Bildirişi göstər", () -> a.sendCommand(id, "show_notification", "")));
-            box.addView(btn(a, "Qalereyaya bax", () -> a.sendCommand(id, "sync_gallery", "")));
+
             showPage(a, "Əmrlər", box);
         });
     }
@@ -59,6 +70,16 @@ final class AdminPages {
             box.addView(info(a, online));
             String net = d.getString("network");
             if (net != null) box.addView(info(a, "İnternet: " + net));
+            Long usedMB = d.getLong("dataUsedMB");
+            if (usedMB != null) {
+                Long capMB = d.getLong("dataCapMB");
+                String month = d.getString("dataMonth");
+                Boolean wifiOnly = d.getBoolean("uploadWifiOnly");
+                box.addView(info(a, "Mobil data" + (month == null ? "" : " (" + month + ")") + ": " + usedMB + " MB"
+                        + (capMB != null && capMB > 0 ? " / " + capMB + " MB" : "")));
+                box.addView(info(a, "Yükləmə yalnız Wi-Fi-da: " + (wifiOnly == null || wifiOnly ? "açıq (qənaət)" : "sönülü")));
+                box.addView(btn(a, "Data qənaəti ayarları", () -> dataSaver(a, d.getId(), d)));
+            }
             String audio = d.getString("audioStatus");
             if (audio != null && !audio.isEmpty()) box.addView(info(a, "Səs: " + audio));
             String svc = d.getString("serviceStatus");
@@ -208,6 +229,30 @@ final class AdminPages {
         showPage(a, "Ayarlar", box);
     }
 
+    static void dataSaver(MainActivity a, String deviceId, DocumentSnapshot d) {
+        LinearLayout box = sheet(a);
+        box.addView(info(a, "Uşağın SIM internetini qoruyur ki, 5 GB tarif aya çatsın."));
+        Long usedMB = d.getLong("dataUsedMB");
+        Long capMB = d.getLong("dataCapMB");
+        if (usedMB != null) box.addView(info(a, "Bu ay mobil data: " + usedMB + " MB"
+                + (capMB != null && capMB > 0 ? " / " + capMB + " MB" : "")));
+        final int[] wifiOnly = { Boolean.FALSE.equals(d.getBoolean("uploadWifiOnly")) ? 0 : 1 };
+        TextView chosen = info(a, "");
+        box.addView(info(a, "Drive-a yükləmə yalnız Wi-Fi-da olsun?"));
+        box.addView(info(a, "Yalnız Wi-Fi: yazılar yalnız Wi-Fi tapılanda göndərilir (mobil data yeyilmir, tövsiyə olunur). Sönülü: mobil datada da göndərir."));
+        box.addView(choiceRow(a, new String[]{"Sönülü", "Yalnız Wi-Fi"}, new int[]{0, 1}, wifiOnly, chosen, "Wi-Fi yükləmə"));
+        box.addView(info(a, "Aylıq mobil data limiti (MB). Məs. 4800 = 4.8 GB. 0 = limit yoxdur."));
+        EditText cap = numberBox(a, capMB == null ? "4800" : String.valueOf(capMB));
+        box.addView(cap);
+        box.addView(chosen);
+        box.addView(btn(a, "Göndər", () -> {
+            String payload = "uploadWifiOnly=" + (wifiOnly[0] == 1 ? "true" : "false")
+                    + addNum("dataCapMB", cap.getText().toString());
+            a.sendCommand(deviceId, "set_settings", payload);
+        }));
+        showPage(a, "Data qənaəti", box);
+    }
+
     private static String addNum(String key, String raw) {
         String v = raw == null ? "" : raw.trim();
         if (v.isEmpty()) return "";
@@ -333,6 +378,12 @@ final class AdminPages {
     private static TextView info(MainActivity a, String text) {
         TextView t = a.tv(text, 13, MainActivity.INK, false);
         t.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(8));
+        return t;
+    }
+
+    private static TextView section(MainActivity a, String text) {
+        TextView t = a.tv(text, 12, MainActivity.OLIVE, true);
+        t.setPadding(a.dp(6), a.dp(16), a.dp(6), a.dp(6));
         return t;
     }
 
