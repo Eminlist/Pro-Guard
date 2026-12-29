@@ -141,11 +141,16 @@ final class AdminGate {
     }
 
     private static Button btn(MainActivity a, String text) {
+        return btn(a, text, null);
+    }
+
+    private static Button btn(MainActivity a, String text, android.view.View.OnClickListener click) {
         Button b = new Button(a);
         b.setText(text);
         b.setAllCaps(false);
         b.setTextColor(MainActivity.INK);
         b.setBackground(a.round(MainActivity.GOLD, a.dp(12)));
+        if (click != null) b.setOnClickListener(click);
         return b;
     }
 }
