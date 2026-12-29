@@ -29,15 +29,15 @@ final class AdminGate {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(8));
         box.addView(a.tv("Birini seç. Sönülü olanda proqram birbaşa açılır.", 13, MainActivity.INK, false));
-        box.addView(btn(a, "Sönülü", () -> save(a, "off", "")));
-        box.addView(btn(a, "Barmaq izi", () -> {
+        box.addView(btn(a, "Sönülü", v -> save(a, "off", "")));
+        box.addView(btn(a, "Barmaq izi", v -> {
             int can = BiometricManager.from(a).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG);
             if (can != BiometricManager.BIOMETRIC_SUCCESS) a.toast("Bu telefonda barmaq izi hazır deyil.");
             else save(a, "finger", "");
         }));
-        box.addView(btn(a, "4 rəqəm", () -> askCode(a, "pin4", 4, true)));
-        box.addView(btn(a, "6 rəqəm", () -> askCode(a, "pin6", 6, true)));
-        box.addView(btn(a, "Hərf", () -> askCode(a, "word", 4, false)));
+        box.addView(btn(a, "4 rəqəm", v -> askCode(a, "pin4", 4, true)));
+        box.addView(btn(a, "6 rəqəm", v -> askCode(a, "pin6", 6, true)));
+        box.addView(btn(a, "Hərf", v -> askCode(a, "word", 4, false)));
         new android.app.AlertDialog.Builder(a).setTitle("Giriş kilidi").setView(box).setNegativeButton("Ləğv", null).show();
     }
 
