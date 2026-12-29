@@ -9,6 +9,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -58,6 +59,7 @@ final class AdminPages {
             if (svc != null && !svc.isEmpty()) box.addView(info(a, svc));
             String err = d.getString("locationError");
             if (err != null && !err.isEmpty()) box.addView(info(a, err));
+            box.addView(btn(a, "Yenilənmə", () -> update(a)));
             box.addView(btn(a, "Cihaz ayarları", () -> settings(a, d.getId())));
             box.addView(btn(a, "Bu məkanla zona yarat", () -> {
                 Double lat = d.getDouble("latitude");
@@ -120,6 +122,20 @@ final class AdminPages {
     static void alerts(MainActivity a) {
         String body = a.recentAlerts.isEmpty() ? "Yeni xəbərdarlıq yoxdur." : String.join("\n", a.recentAlerts);
         new AlertDialog.Builder(a).setTitle("Xəbərdarlıqlar").setMessage(body).setPositiveButton("Oldu", null).show();
+    }
+
+    static void update(MainActivity a) {
+        LinearLayout box = sheet(a);
+        box.addView(info(a, "Bu, sənin telefonundakı Admin proqramıdır."));
+        box.addView(info(a, "Test sönülü olanda hamıya verilən versiya gəlir. Test yananda yalnız sınaq versiyası gəlir."));
+        Switch test = new Switch(a);
+        test.setText("Test rejiminə qoşul");
+        test.setTextColor(MainActivity.CREAM);
+        test.setChecked(Updater.isTest(a));
+        test.setOnCheckedChangeListener((b, on) -> Updater.setTest(a, on));
+        box.addView(test);
+        box.addView(btn(a, "Yenilənməni yoxla", () -> Updater.check(a, true)));
+        dialog(a, "Yenilənmə", box);
     }
 
     static void settings(MainActivity a, String deviceId) {

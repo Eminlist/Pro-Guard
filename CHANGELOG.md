@@ -1,9 +1,9 @@
-## 0.9.15
-- Yeniləmə pro.protechtor.app-dan gəlir.
-- Qalereya Admin-dən açılır və istənəndə Drive-a gedir.
+## 0.9.16
+- Admin-də Yenilənmə bölməsi: yoxla və test rejimi.
+- Child yalnız əsas versiyanı alır.
 <!--ru-->
-- Обновление приходит с pro.protechtor.app.
+- В Admin есть раздел обновления и тестовый режим.
 <!--tr-->
-- Güncelleme pro.protechtor.app üzerinden gelir.
+- Admin'de güncelleme bölümü ve test modu var.
 <!--en-->
-- Updates come from pro.protechtor.app.
+- Admin has an update section and a test mode.
