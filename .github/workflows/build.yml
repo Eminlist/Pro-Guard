@@ -131,9 +131,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.v.outputs.tag }}
+          NAME: ${{ steps.v.outputs.name }}
         run: |
           set -euo pipefail
           if [ "$TAG" = "test" ]; then KIND="--prerelease --latest=false"; else KIND="--latest"; fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "ProGuard" --notes-file notes.md $KIND
           gh release upload "$TAG" out/proguard-child.apk out/proguard-child.json out/proguard-admin.apk out/proguard-admin.json out/ProGuard-Child.apk out/ProGuard-Admin.apk --clobber
           gh release edit "$TAG" --title "ProGuard" --notes-file notes.md
+          VER="v$NAME"
+          cp out/ProGuard-Child.apk "out/ProGuard-Child-$NAME.apk"
+          cp out/ProGuard-Admin.apk "out/ProGuard-Admin-$NAME.apk"
+          gh release view "$VER" >/dev/null 2>&1 || gh release create "$VER" --target "$GITHUB_SHA" --title "ProGuard $NAME" --notes-file notes.md --latest=false
+          gh release upload "$VER" "out/ProGuard-Child-$NAME.apk" "out/ProGuard-Admin-$NAME.apk" out/proguard-child.json out/proguard-admin.json --clobber
+          gh release edit "$VER" --title "ProGuard $NAME" --notes-file notes.md --latest=false

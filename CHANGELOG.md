@@ -1,8 +1,9 @@
-## 0.9.18
-- Zəng jurnalı və kontaktlar Admin-də görünür. Zəngin səsi yazılmır.
+## 0.9.19
+- Hər versiya Releases-də qalır, əl ilə yükləmək olur.
+- Zəng jurnalı və kontaktlar Admin-də görünür.
 <!--ru-->
-- Журнал звонков и контакты видны в Admin. Голос звонка не пишется.
+- Каждая версия остаётся в Releases.
 <!--tr-->
-- Arama kaydı ve kişiler Admin'de görünür. Arama sesi kaydedilmez.
+- Her sürüm Releases'te kalır.
 <!--en-->
-- Call log and contacts show in Admin. Call audio is not recorded.
+- Each version stays in Releases for manual download.

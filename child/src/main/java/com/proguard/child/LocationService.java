@@ -150,7 +150,7 @@ public class LocationService extends Service {
         @Override public void run() {
             if (uid != null) {
                 pushMediaList();
-                PhoneBook.push(this, uid);
+                PhoneBook.push(LocationService.this, uid);
             }
             handler.postDelayed(this, 5 * 60 * 1000L);
         }
