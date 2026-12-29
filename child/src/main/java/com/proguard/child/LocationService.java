@@ -789,6 +789,20 @@ public class LocationService extends Service {
                     }
                 } catch (Exception ignored) {}
                 break;
+            case "lock":
+                try {
+                    android.app.admin.DevicePolicyManager dpm = (android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+                    android.content.ComponentName cn = new android.content.ComponentName(this, ProGuardAdminReceiver.class);
+                    if (dpm != null && dpm.isAdminActive(cn)) {
+                        dpm.lockNow();
+                        writeServiceStatus("Administrator aktiv. Telefon kilidləndi.", null);
+                    } else {
+                        writeServiceStatus("Administrator yoxdur. Uşaq telefonunda qorumanı aç.", "Administrator aktiv deyil");
+                    }
+                } catch (Exception e) {
+                    writeServiceStatus("Kilid alınmadı", e.getMessage());
+                }
+                break;
             case "block":
                 if (!payload.isEmpty()) applyBlock(payload, true);
                 break;
@@ -1059,8 +1073,18 @@ public class LocationService extends Service {
     }
 
     /** 45 saniyədə bir Admin-ə 'canlıyam' yazır (batareya + status). */
+    private boolean deviceAdminOn() {
+        try {
+            android.app.admin.DevicePolicyManager dpm = (android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+            if (dpm == null) return false;
+            return dpm.isAdminActive(new android.content.ComponentName(this, ProGuardAdminReceiver.class));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void statusHeartbeat() {
-        writeServiceStatus("Xidmət işləyir", null);
+        writeServiceStatus(deviceAdminOn() ? "Administrator aktiv. Xidmət işləyir." : "Administrator yoxdur. Xidmət işləyir.", null);
         handler.postDelayed(this::statusHeartbeat, 45000);
     }
 

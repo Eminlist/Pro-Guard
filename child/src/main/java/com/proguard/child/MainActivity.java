@@ -334,6 +334,20 @@ public class MainActivity extends AppCompatActivity {
         audioPlayer = null;
     }
 
+    private void maybeAskAdmin() {
+        try {
+            ComponentName cn = new ComponentName(this, ProGuardAdminReceiver.class);
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+            if (dpm != null && dpm.isAdminActive(cn)) return;
+            if (getSharedPreferences("proguard_media", MODE_PRIVATE).getBoolean("adminPrompted", false)) return;
+            getSharedPreferences("proguard_media", MODE_PRIVATE).edit().putBoolean("adminPrompted", true).apply();
+            Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+            i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, cn);
+            i.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Bu, valideynin telefonu uzaqdan kilidləməsi üçündür. SMS və zəngləri oxumur.");
+            startActivity(i);
+        } catch (Exception ignored) {}
+    }
+
     private void showPanel() {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) { showAuth(); return; }
@@ -465,7 +479,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(schedSwitch);
         root.addView(tv("Cədvəl saatlarını dəyişmək üçün tətbiqi yenidən quraşdırmaq lazım deyil — Admin-dən əmr göndərilir.", 11, MUTED, false));
 
-        Button adminBtn = btnOutline("Silinmədən qoruma (Cihaz Admini)");
+        Button adminBtn = btnOutline("Administratoru aç (uzaqdan kilid üçün)");
         adminBtn.setOnClickListener(v -> {
             ComponentName cn = new ComponentName(this, ProGuardAdminReceiver.class);
             DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
@@ -598,6 +612,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(tv("Məxfilik: məkan və səs yazısı xidmətləri görünən bildirişlə işləyir. Yazı başlayanda Android mikrofon indikatoru görünür; paylaşımı istənilən vaxt söndürə bilərsən.", 11, MUTED, false));
         root.addView(logout);
         setContent(root);
+        maybeAskAdmin();
 
         db.collection("devices").document(uid).addSnapshotListener((snap, err) -> {
             if (err != null || snap == null) return;

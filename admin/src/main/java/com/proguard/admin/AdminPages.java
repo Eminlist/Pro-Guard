@@ -30,6 +30,7 @@ final class AdminPages {
             box.addView(btn(a, "Canlı bax və qulaq as", () -> AdminLive.open(a, id)));
             box.addView(btn(a, "Məkanı yenilə", () -> a.sendCommand(id, "locate", "")));
             box.addView(btn(a, "Zəng et", () -> a.sendCommand(id, "ring", "")));
+            box.addView(btn(a, "Telefonu kilidlə", () -> a.sendCommand(id, "lock", "")));
             box.addView(btn(a, "Səs yazısını başlat", () -> a.sendCommand(id, "start_audio", "")));
             box.addView(btn(a, "Səs yazısını dayandır", () -> a.sendCommand(id, "stop_audio", "")));
             box.addView(btn(a, "Ön kamera şəkli", () -> a.sendCommand(id, "take_photo", "front")));
