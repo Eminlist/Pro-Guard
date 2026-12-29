@@ -29,6 +29,6 @@ jobs:
           fi
           printf '%s' "$FIREBASE_SA" > sa.json
           export GOOGLE_APPLICATION_CREDENTIALS="$PWD/sa.json"
-          pip install -q google-auth
+          pip install -q google-auth requests
           python3 .github/scripts/deploy_rules.py
           rm -f sa.json
