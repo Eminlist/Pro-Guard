@@ -1,9 +1,9 @@
-## 0.9.19
-- Hər versiya Releases-də qalır, əl ilə yükləmək olur.
+## 0.9.20
+- Bu versiya Releases-də qalır, əl ilə yüklənir.
 - Zəng jurnalı və kontaktlar Admin-də görünür.
 <!--ru-->
-- Каждая версия остаётся в Releases.
+- Эта версия остаётся в Releases.
 <!--tr-->
-- Her sürüm Releases'te kalır.
+- Bu sürüm Releases'te kalır.
 <!--en-->
-- Each version stays in Releases for manual download.
+- This version stays in Releases for manual download.
