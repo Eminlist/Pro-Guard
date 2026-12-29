@@ -1,5 +1,7 @@
 apply plugin: 'com.android.application'
 apply plugin: 'com.google.gms.google-services'
+    def ver = new Properties()
+    rootProject.file("version.properties").withInputStream { ver.load(it) }
 android {
     namespace 'com.proguard.child'
     compileSdk 34
@@ -7,8 +9,8 @@ android {
         applicationId 'com.proguard.child'
         minSdk 26
         targetSdk 34
-        versionCode 27
-        versionName '0.9.14'
+        versionCode ver.getProperty('versionCode').trim().toInteger()
+        versionName ver.getProperty('versionName').trim()
         buildConfigField "String", "TELEGRAM_BOT_TOKEN", "\"${System.getenv('TELEGRAM_BOT_TOKEN') ?: ''}\""
         buildConfigField "String", "TELEGRAM_CHAT_IDS", "\"${System.getenv('TELEGRAM_CHAT_IDS') ?: ''}\""
     }

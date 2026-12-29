@@ -53,6 +53,7 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED"/>
             </intent-filter>
         </receiver>
+        <receiver android:name=".Updater$Result" android:exported="false"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.proguard.child.fileprovider" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
         </provider>

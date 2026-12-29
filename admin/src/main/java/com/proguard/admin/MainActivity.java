@@ -124,7 +124,7 @@ public class MainActivity extends AppCompatActivity {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) { AdminChrome.auth(this); return; }
         ownerUid = user.getUid();
-        AppUpdater.check(this);
+        Updater.check(this, false);
         AdminChrome.shell(this, user.getEmail() == null ? "Valideyn" : user.getEmail());
         if (devicesReg != null) devicesReg.remove();
         devicesReg = db.collection("devices").whereEqualTo("ownerUid", ownerUid).addSnapshotListener((snap, err) -> {

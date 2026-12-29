@@ -98,7 +98,7 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         loadThemeColors();
-        AppUpdater.check(this);
+        Updater.check(this, false);
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
         googleClient = GoogleSignIn.getClient(this,
