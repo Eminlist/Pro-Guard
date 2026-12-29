@@ -88,11 +88,7 @@ public class MapView extends View {
             try {
                 BitmapFactory.Options opt = new BitmapFactory.Options();
                 opt.inPreferredConfig = Bitmap.Config.RGB_565; // yarıya qədər az yaddaş, daha az donma
-<<<<<<< HEAD
                 java.io.File dir = new java.io.File(getContext().getCacheDir(), "tiles-osm");
-=======
-                java.io.File dir = new java.io.File(getContext().getCacheDir(), "tiles");
->>>>>>> origin/main
                 if (!dir.exists()) dir.mkdirs();
                 java.io.File f = new java.io.File(dir, z + "_" + tx + "_" + ty + ".png");
                 Bitmap bmp = null;
