@@ -88,16 +88,15 @@ public class MapView extends View {
             try {
                 BitmapFactory.Options opt = new BitmapFactory.Options();
                 opt.inPreferredConfig = Bitmap.Config.RGB_565; // yarıya qədər az yaddaş, daha az donma
-                java.io.File dir = new java.io.File(getContext().getCacheDir(), "tiles");
+                java.io.File dir = new java.io.File(getContext().getCacheDir(), "tiles-osm");
                 if (!dir.exists()) dir.mkdirs();
                 java.io.File f = new java.io.File(dir, z + "_" + tx + "_" + ty + ".png");
                 Bitmap bmp = null;
                 if (f.exists() && f.length() > 80) bmp = BitmapFactory.decodeFile(f.getAbsolutePath(), opt);
                 if (bmp == null) {
-                    String host = "abcd".charAt(((tx % 4) + 4) % 4) + ".basemaps.cartocdn.com";
                     java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
-                            new java.net.URL("https://" + host + "/rastertiles/voyager/" + z + "/" + tx + "/" + ty + ".png").openConnection();
-                    conn.setRequestProperty("User-Agent", "ProGuard/1.0");
+                            new java.net.URL("https://tile.openstreetmap.org/" + z + "/" + tx + "/" + ty + ".png").openConnection();
+                    conn.setRequestProperty("User-Agent", "ProGuard-Android (+https://github.com/Eminlist/Pro-Guard)");
                     conn.setConnectTimeout(4000);
                     conn.setReadTimeout(4000);
                     java.io.InputStream in = conn.getInputStream();
