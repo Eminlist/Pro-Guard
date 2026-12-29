@@ -556,6 +556,13 @@ public class MainActivity extends AppCompatActivity {
         root.addView(tv("Statistika üçün: 'İstifadə statistikası icazəsi' düyməsini bas, siyahıda ProGuard Child-ı tap və icazəni ver.", 11, MUTED, false));
         root.addView(sosBtn);
         root.addView(usageBtn);
+        Button blockPerm = btnOutline("Proqram blokunu işə sal (bir dəfə)");
+        blockPerm.setOnClickListener(v -> {
+            try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+            catch (Exception e) { toast("Ayarlar açıla bilmədi."); }
+        });
+        root.addView(tv("Blok işləsin deyə siyahıda ProGuard Child-ı tap və aç. Bu, yalnız bağladığın proqramı ana ekrana qaytarır.", 11, MUTED, false));
+        root.addView(blockPerm);
         root.addView(adminBtn);
         root.addView(locSettingsBtn);
         root.addView(tv("Məxfilik: məkan və səs yazısı xidmətləri görünən bildirişlə işləyir. Yazı başlayanda Android mikrofon indikatoru görünür; paylaşımı istənilən vaxt söndürə bilərsən.", 11, MUTED, false));

@@ -946,6 +946,11 @@ public class LocationService extends Service {
 
     private void applyBlock(String pkg, boolean blocked) {
         try {
+            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+            java.util.Set<String> set = AppBlockerService.copyBlocked(prefs);
+            if (blocked) set.add(pkg); else set.remove(pkg);
+            prefs.edit().putStringSet("blockedPkgs", set).commit();
+            writeServiceStatus(blocked ? "Bağlandı: " + pkg : "Açıldı: " + pkg, null);
             android.app.admin.DevicePolicyManager dpm = (android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
             if (dpm == null) return;
             android.content.ComponentName admin = new android.content.ComponentName(this, ProGuardAdminReceiver.class);

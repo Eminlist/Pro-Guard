@@ -122,26 +122,50 @@ final class AdminPages {
 
     static void settings(MainActivity a, String deviceId) {
         LinearLayout box = sheet(a);
-        EditText qEt = field(a, "1");
-        EditText sEt = field(a, "1");
-        EditText stEt = field(a, "30");
-        EditText drEt = field(a, "14");
-        EditText auEt = field(a, "0");
-        box.addView(info(a, "Hər xananın üstündə nə yazıldığı görünür. Rəqəmi dəyişib Göndər bas."));
-        labeled(a, box, "Səs keyfiyyəti: 0 zəif, 1 normal, 2 yaxşı", qEt);
-        labeled(a, box, "Səsə həssaslıq: 0 az, 1 normal, 2 çox", sEt);
-        labeled(a, box, "Uşaq neçə dəqiqə tərpənməsə xəbər gəlsin", stEt);
-        labeled(a, box, "Drive-da fayllar neçə gün qalsın", drEt);
-        labeled(a, box, "Drive-a özü yükləsin? 0 yox, 1 hə", auEt);
+        final int[] quality = {1};
+        final int[] sens = {1};
+        final int[] auto = {0};
+        EditText still = field(a, "30");
+        EditText days = field(a, "14");
+        TextView chosen = info(a, "Seçim: səs Normal, həssaslıq Normal, Drive özü yükləməsin.");
+        box.addView(info(a, "Sözə bas. Sonra Göndər."));
+        box.addView(info(a, "Səs keyfiyyəti"));
+        box.addView(choiceRow(a, new String[]{"Zəif", "Normal", "Yaxşı"}, new int[]{0, 1, 2}, quality, chosen, "səs"));
+        box.addView(info(a, "Səsə həssaslıq"));
+        box.addView(choiceRow(a, new String[]{"Az", "Normal", "Çox"}, new int[]{0, 1, 2}, sens, chosen, "həssaslıq"));
+        box.addView(info(a, "Neçə dəqiqə tərpənməsə xəbər gəlsin"));
+        box.addView(still);
+        box.addView(info(a, "Drive-da fayl neçə gün qalsın"));
+        box.addView(days);
+        box.addView(info(a, "Drive-a özü yükləsin?"));
+        box.addView(choiceRow(a, new String[]{"Yox", "Hə"}, new int[]{0, 1}, auto, chosen, "drive"));
+        box.addView(chosen);
         new AlertDialog.Builder(a).setTitle("Ayarlar").setView(scroll(a, box))
                 .setPositiveButton("Göndər", (d, w) -> {
-                    String payload = "audioQuality=" + qEt.getText().toString().trim()
-                            + ";loudSensitivity=" + sEt.getText().toString().trim()
-                            + ";stillMinutes=" + stEt.getText().toString().trim()
-                            + ";driveRetentionDays=" + drEt.getText().toString().trim()
-                            + ";driveAutoUpload=" + ("1".equals(auEt.getText().toString().trim()) ? "true" : "false");
+                    String payload = "audioQuality=" + quality[0]
+                            + ";loudSensitivity=" + sens[0]
+                            + ";stillMinutes=" + still.getText().toString().trim()
+                            + ";driveRetentionDays=" + days.getText().toString().trim()
+                            + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false");
                     a.sendCommand(deviceId, "set_settings", payload);
                 }).setNegativeButton("Ləğv", null).show();
+    }
+
+    private static LinearLayout choiceRow(MainActivity a, String[] labels, int[] values, int[] slot, TextView chosen, String name) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < labels.length; i++) {
+            int value = values[i];
+            String label = labels[i];
+            Button b = btn(a, label, () -> {
+                slot[0] = value;
+                chosen.setText("Seçildi: " + name + " = " + label);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(a.dp(4), 0, a.dp(4), 0);
+            row.addView(b, lp);
+        }
+        return row;
     }
 
     static void removeDevice(MainActivity a, String deviceId, String name) {
