@@ -93,14 +93,20 @@ public class MainActivity extends AppCompatActivity {
         else AdminChrome.auth(this);
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
-                if (homeScreen || auth.getCurrentUser() == null) moveTaskToBack(true);
-                else {
-                    String email = "";
-                    try {
-                        if (auth.getCurrentUser().getEmail() != null) email = auth.getCurrentUser().getEmail();
-                    } catch (Exception ignored) {}
-                    AdminChrome.shell(MainActivity.this, email);
+                if (auth.getCurrentUser() == null) { moveTaskToBack(true); return; }
+                if (homeScreen) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Proqramdan çıxmaq istəyirsən?")
+                            .setPositiveButton("Çıx", (di, w) -> moveTaskToBack(true))
+                            .setNegativeButton("Qal", null)
+                            .show();
+                    return;
                 }
+                String email = "";
+                try {
+                    if (auth.getCurrentUser().getEmail() != null) email = auth.getCurrentUser().getEmail();
+                } catch (Exception ignored) {}
+                AdminChrome.shell(MainActivity.this, email);
             }
         });
     }

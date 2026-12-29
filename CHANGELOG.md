@@ -1,3 +1,19 @@
+## 0.9.30
+- Xəritə artıq boş/ağ qalmır: kafel mənbəyi açar tələb edən Carto-dan açarsız OpenStreetMap-ə keçirildi. Köhnə boş kafel keşi də sıfırlanır.
+- Admin geri düyməsi: ana ekranda birbaşa çıxmaq əvəzinə "çıxmaq istəyirsən?" təsdiqi gəlir; alt səhifələrdə geri dashboard-a qayıdır.
+
+<!--ru-->
+- Карта больше не остаётся пустой: источник тайлов переключён с Carto (требует ключ) на OpenStreetMap (без ключа); старый кэш пустых тайлов сбрасывается.
+- Кнопка «Назад» в админке: на главном экране теперь спрашивает подтверждение выхода, на внутренних — возвращает на дашборд.
+
+<!--tr-->
+- Harita artık boş kalmıyor: tile kaynağı anahtar isteyen Carto'dan anahtarsız OpenStreetMap'e geçirildi; eski boş tile önbelleği sıfırlanıyor.
+- Yönetici geri tuşu: ana ekranda çıkış onayı sorar, iç sayfalarda panoya döner.
+
+<!--en-->
+- Map no longer stays blank: tile source switched from Carto (needs an API key) to key-free OpenStreetMap; the old blank-tile cache is reset.
+- Admin back button: on the home screen it now asks to confirm exit; on inner pages it returns to the dashboard.
+
 ## 0.9.29
 - Admin "Əmrlər" menyusu bölmələrə ayrıldı: Canlı, Səs yazısı, Şəkil/Video, Telefon, Nəzarət — daha səliqəli, əsl proqram kimi.
 - Data qənaəti: yazılar Drive-a artıq yalnız Wi-Fi-da yüklənir, mobil internet yeyilmir. İstəsən Admin-dən söndürə bilərsən.
