@@ -1,0 +1,202 @@
+package com.proguard.admin;
+
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.google.firebase.firestore.DocumentSnapshot;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Alt menyunun vərəqləri: əmr, məlumat, marşrut, fayl. */
+final class AdminPages {
+    private AdminPages() {}
+
+    static void commands(MainActivity a) {
+        a.requireDevice(d -> {
+            String id = d.getId();
+            LinearLayout box = sheet(a);
+            box.addView(btn(a, "Məkanı yenilə", () -> a.sendCommand(id, "locate", "")));
+            box.addView(btn(a, "Zəng et", () -> a.sendCommand(id, "ring", "")));
+            box.addView(btn(a, "Səs yazısını başlat", () -> a.sendCommand(id, "start_audio", "")));
+            box.addView(btn(a, "Səs yazısını dayandır", () -> a.sendCommand(id, "stop_audio", "")));
+            box.addView(btn(a, "Ön kamera şəkli", () -> a.sendCommand(id, "take_photo", "front")));
+            box.addView(btn(a, "Arxa kamera şəkli", () -> a.sendCommand(id, "take_photo", "back")));
+            box.addView(btn(a, "Ön video, 10 san", () -> a.sendCommand(id, "take_video", "front:10")));
+            box.addView(btn(a, "Arxa video, 10 san", () -> a.sendCommand(id, "take_video", "back:10")));
+            dialog(a, "Əmrlər", box);
+        });
+    }
+
+    static void data(MainActivity a) {
+        a.requireDevice(d -> {
+            LinearLayout box = sheet(a);
+            long lastSeen = a.tsMillis(d.get("lastSeen"));
+            String online = lastSeen == 0 ? "Hələ məlumat yoxdur"
+                    : ((System.currentTimeMillis() - lastSeen) < 5 * 60000L ? "Onlayn"
+                    : "Son əlaqə " + ((System.currentTimeMillis() - lastSeen) / 60000L) + " dəq əvvəl");
+            box.addView(info(a, online));
+            String net = d.getString("network");
+            if (net != null) box.addView(info(a, "İnternet: " + net));
+            String audio = d.getString("audioStatus");
+            if (audio != null && !audio.isEmpty()) box.addView(info(a, "Səs: " + audio));
+            String svc = d.getString("serviceStatus");
+            if (svc != null && !svc.isEmpty()) box.addView(info(a, svc));
+            String err = d.getString("locationError");
+            if (err != null && !err.isEmpty()) box.addView(info(a, err));
+            box.addView(btn(a, "Cihaz ayarları", () -> settings(a, d.getId())));
+            box.addView(btn(a, "Bu məkanla zona yarat", () -> {
+                Double lat = d.getDouble("latitude");
+                Double lng = d.getDouble("longitude");
+                if (lat == null || lng == null) a.toast("Məkan hələ gəlməyib.");
+                else a.showZoneDialog(d.getId(), lat, lng);
+            }));
+            addUsage(a, d, box);
+            box.addView(btn(a, "Çıxış", a::logout));
+            dialog(a, "Məlumat", box);
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void addUsage(MainActivity a, DocumentSnapshot d, LinearLayout box) {
+        Object usageObj = d.get("usage");
+        if (!(usageObj instanceof List)) return;
+        List<Map<String, Object>> usage = (List<Map<String, Object>>) usageObj;
+        Set<String> blocked = new HashSet<>();
+        Object blockedObj = d.get("blockedApps");
+        if (blockedObj instanceof List) for (Object b : (List<?>) blockedObj) if (b instanceof String) blocked.add((String) b);
+        int shown = 0;
+        for (Map<String, Object> u : usage) {
+            if (shown++ >= 8) break;
+            String pkg = u.get("package") instanceof String ? (String) u.get("package") : "";
+            String nm = u.get("appName") instanceof String ? (String) u.get("appName") : pkg;
+            long ms = u.get("foregroundMs") instanceof Number ? ((Number) u.get("foregroundMs")).longValue() : 0;
+            boolean off = blocked.contains(pkg);
+            box.addView(btn(a, (off ? "Aç: " : "Blokla: ") + nm + " · " + a.fmtDuration(ms), () -> {
+                a.sendCommand(d.getId(), off ? "unblock" : "block", pkg);
+                Set<String> nb = new HashSet<>(blocked);
+                if (off) nb.remove(pkg); else nb.add(pkg);
+                a.db.collection("devices").document(d.getId()).update("blockedApps", new ArrayList<>(nb));
+            }));
+        }
+    }
+
+    static void route(MainActivity a) {
+        a.requireDevice(d -> {
+            Double lat = d.getDouble("latitude");
+            Double lng = d.getDouble("longitude");
+            LinearLayout box = sheet(a);
+            box.addView(btn(a, "Xəritədə aç", () -> {
+                if (lat == null || lng == null) { a.toast("Məkan hələ gəlməyib."); return; }
+                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + lat + "," + lng + "?q=" + lat + "," + lng + "(ProGuard)")));
+            }));
+            box.addView(btn(a, "Yaxınlaşdır", () -> { if (a.map != null) a.map.zoomIn(); }));
+            box.addView(btn(a, "Uzaqlaşdır", () -> { if (a.map != null) a.map.zoomOut(); }));
+            box.addView(btn(a, "Cihaza qayıt", () -> { a.cameraLocked = false; a.bindSelected(); }));
+            box.addView(info(a, "Xəritədə uzun bas — yeni zona."));
+            dialog(a, "Marşrut", box);
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    static void files(MainActivity a) {
+        a.requireDevice(d -> {
+            LinearLayout box = sheet(a);
+            box.addView(btn(a, "Drive qovluğunu aç", () -> openDrive(a, d)));
+            Object mediaObj = d.get("mediaList");
+            if (mediaObj instanceof List && !((List<?>) mediaObj).isEmpty()) {
+                for (Object mo : (List<?>) mediaObj) {
+                    if (!(mo instanceof Map)) continue;
+                    Map<String, Object> mm = (Map<String, Object>) mo;
+                    Object nameObj = mm.get("name");
+                    if (!(nameObj instanceof String)) continue;
+                    String fname = (String) nameObj;
+                    Object sizeObj = mm.get("size");
+                    long fsize = sizeObj instanceof Number ? ((Number) sizeObj).longValue() : 0;
+                    box.addView(btn(a, fname + " · " + a.fmtBytes(fsize), () -> a.sendCommand(d.getId(), "upload_drive", fname)));
+                }
+            } else box.addView(info(a, "Fayl siyahısı hələ gəlməyib."));
+            dialog(a, "Fayllar", box);
+        });
+    }
+
+    static void alerts(MainActivity a) {
+        String body = a.recentAlerts.isEmpty() ? "Yeni xəbərdarlıq yoxdur." : String.join("\n", a.recentAlerts);
+        new AlertDialog.Builder(a).setTitle("Xəbərdarlıqlar").setMessage(body).setPositiveButton("Oldu", null).show();
+    }
+
+    static void settings(MainActivity a, String deviceId) {
+        LinearLayout box = sheet(a);
+        EditText qEt = field(a, "1");
+        EditText sEt = field(a, "1");
+        EditText stEt = field(a, "30");
+        EditText drEt = field(a, "14");
+        EditText auEt = field(a, "0");
+        box.addView(info(a, "Səs 0/1/2, həssaslıq 0/1/2, hərəkətsizlik dəq, Drive gün, avto 0/1"));
+        box.addView(qEt); box.addView(sEt); box.addView(stEt); box.addView(drEt); box.addView(auEt);
+        new AlertDialog.Builder(a).setTitle("Ayarlar").setView(scroll(a, box))
+                .setPositiveButton("Göndər", (d, w) -> {
+                    String payload = "audioQuality=" + qEt.getText().toString().trim()
+                            + ";loudSensitivity=" + sEt.getText().toString().trim()
+                            + ";stillMinutes=" + stEt.getText().toString().trim()
+                            + ";driveRetentionDays=" + drEt.getText().toString().trim()
+                            + ";driveAutoUpload=" + ("1".equals(auEt.getText().toString().trim()) ? "true" : "false");
+                    a.sendCommand(deviceId, "set_settings", payload);
+                }).setNegativeButton("Ləğv", null).show();
+    }
+
+    private static void openDrive(MainActivity a, DocumentSnapshot d) {
+        String fid = d.getString("driveFolderId");
+        if (fid == null || fid.isEmpty()) a.toast("Drive qovluğu hələ yoxdur.");
+        else {
+            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/folders/" + fid))); }
+            catch (Exception e) { a.toast("Drive açıla bilmədi."); }
+        }
+    }
+
+    private static LinearLayout sheet(MainActivity a) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(8));
+        return box;
+    }
+
+    private static Button btn(MainActivity a, String text, Runnable action) {
+        Button b = new Button(a);
+        b.setText(text); b.setAllCaps(false); b.setTextColor(MainActivity.INK);
+        b.setBackground(a.round(MainActivity.GOLD, a.dp(12)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = a.dp(8); b.setLayoutParams(lp);
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    private static TextView info(MainActivity a, String text) {
+        TextView t = a.tv(text, 13, MainActivity.INK, false);
+        t.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(8));
+        return t;
+    }
+
+    private static EditText field(MainActivity a, String value) {
+        EditText e = new EditText(a);
+        e.setText(value); e.setTextColor(MainActivity.INK); e.setSingleLine(true);
+        return e;
+    }
+
+    private static ScrollView scroll(MainActivity a, View v) { ScrollView s = new ScrollView(a); s.addView(v); return s; }
+
+    private static void dialog(MainActivity a, String title, View content) {
+        new AlertDialog.Builder(a).setTitle(title).setView(scroll(a, content)).setNegativeButton("Bağla", null).show();
+    }
+}
