@@ -268,6 +268,55 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
+    private android.media.MediaPlayer audioPlayer;
+
+    private void showAudioFiles() {
+        try { MediaRepo.shelterAudio(this); } catch (Exception ignored) {}
+        java.util.List<MediaRepo.MediaItem> items = MediaRepo.listMedia(this, 0);
+        if (items.isEmpty()) { toast("Hələ səs yazısı yoxdur."); return; }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(24, 12, 24, 12);
+        for (int i = items.size() - 1; i >= 0 && i >= items.size() - 30; i--) {
+            MediaRepo.MediaItem item = items.get(i);
+            Button b = btnOutline(item.name);
+            b.setOnClickListener(v -> playAudio(item));
+            box.addView(b);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Səs yazıları")
+                .setMessage("Mahnı siyahısında görünmür. Buradan açılır. Qovluq: Android/media/com.proguard.child/ProGuard")
+                .setView(sv)
+                .setNegativeButton("Bağla", (d, w) -> stopAudio())
+                .show();
+    }
+
+    private void playAudio(MediaRepo.MediaItem item) {
+        try {
+            stopAudio();
+            audioPlayer = new android.media.MediaPlayer();
+            audioPlayer.setDataSource(this, item.uri);
+            audioPlayer.setOnCompletionListener(mp -> stopAudio());
+            audioPlayer.prepare();
+            audioPlayer.start();
+            toast("Oxunur: " + item.name);
+        } catch (Exception e) {
+            toast("Açıla bilmədi: " + e.getMessage());
+        }
+    }
+
+    private void stopAudio() {
+        try {
+            if (audioPlayer != null) {
+                audioPlayer.stop();
+                audioPlayer.release();
+            }
+        } catch (Exception ignored) {}
+        audioPlayer = null;
+    }
+
     private void showPanel() {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) { showAuth(); return; }
@@ -370,7 +419,10 @@ public class MainActivity extends AppCompatActivity {
 
         // --- Cədvəl ---
         root.addView(tv("AVTOMATİK YAZI CƏDVƏLİ", 12, CYAN, true));
-        root.addView(tv("Bağça saatlarında cihaz özü yazsın. Yazılar Android/media/ProGuard qovluğunda, 1 saatlıq fayllarla saxlanılır.", 11, MUTED, false));
+        root.addView(tv("Bağça saatlarında cihaz özü yazsın. Yazılar Android/media/com.proguard.child/ProGuard qovluğundadır. İçində .nomedia var, ona görə mahnı siyahısında çıxmır. Qulaq asmaq üçün aşağıdakı düyməni aç.", 11, MUTED, false));
+        Button openAudio = btnOutline("Səs yazılarını aç");
+        openAudio.setOnClickListener(v -> showAudioFiles());
+        root.addView(openAudio);
         android.content.SharedPreferences prefs = getSharedPreferences("proguard_media", MODE_PRIVATE);
         Switch schedSwitch = new Switch(this);
         schedSwitch.setText("Cədvəl üzrə avtomatik yazı");

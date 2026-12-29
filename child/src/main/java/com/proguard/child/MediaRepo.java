@@ -38,11 +38,34 @@ public final class MediaRepo {
         }
     }
 
-    /** Səs yazıları musiqi proqramına düşməsin deyə app-in öz qovluğunda saxlanılır. */
+    /**
+     * Səs yazıları: Android/media/com.proguard.child/ProGuard
+     * Fayl menecerdən açılır. İçində .nomedia olduğu üçün mahnı siyahısına düşmür.
+     */
     public static File audioDir(Context ctx) {
-        File dir = new File(ctx.getExternalFilesDir(null), "ProGuard");
+        File base = null;
+        try {
+            File[] media = ctx.getExternalMediaDirs();
+            if (media != null && media.length > 0) base = media[0];
+        } catch (Exception ignored) {}
+        if (base == null) base = ctx.getExternalFilesDir(null);
+        File dir = new File(base, "ProGuard");
         if (!dir.exists()) dir.mkdirs();
         writeNomedia(dir);
+        File hidden = new File(ctx.getExternalFilesDir(null), "ProGuard");
+        if (hidden.exists() && !hidden.equals(dir)) {
+            File[] old = hidden.listFiles();
+            if (old != null) for (File f : old) {
+                if (!f.isFile() || f.getName().startsWith(".")) continue;
+                File dest = new File(dir, f.getName());
+                if (!dest.exists()) {
+                    try (InputStream in = new java.io.FileInputStream(f); OutputStream out = new FileOutputStream(dest)) {
+                        copyStream(in, out);
+                    } catch (Exception ignored) {}
+                }
+                f.delete();
+            }
+        }
         return dir;
     }
 
