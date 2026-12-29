@@ -76,6 +76,7 @@ final class AdminLive {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         root.addView(panel, lp);
+        a.homeScreen = false;
         a.setContentView(root);
 
         a.sendCommand(deviceId, "start_live_video", "back");

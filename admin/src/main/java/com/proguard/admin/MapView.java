@@ -20,7 +20,8 @@ public class MapView extends View {
     private float downX, downY, lastX, lastY;
     private boolean moved = false;
     private final java.util.Map<Long, Bitmap> tileCache = new java.util.HashMap<>();
-    private final java.util.concurrent.ExecutorService exec = java.util.concurrent.Executors.newFixedThreadPool(4);
+    private final java.util.concurrent.ExecutorService exec = java.util.concurrent.Executors.newFixedThreadPool(6);
+    private final java.util.Set<Long> inflight = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
     public interface OnZonePickListener { void onZonePicked(double lat, double lng); }
     private OnZonePickListener zonePickListener;
     private long downTime = 0;
@@ -69,19 +70,48 @@ public class MapView extends View {
     private Bitmap getTile(long key, int tx, int ty) {
         Bitmap b = tileCache.get(key);
         if (b != null) return b;
+        if (!inflight.add(key)) return null;
+        final int z = zoom;
         exec.execute(() -> {
             try {
-                java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
-                        new java.net.URL("https://tile.openstreetmap.org/" + zoom + "/" + tx + "/" + ty + ".png").openConnection();
-                conn.setRequestProperty("User-Agent", "ProGuard/1.0 (family safety)");
-                conn.setConnectTimeout(10000);
-                Bitmap bmp = BitmapFactory.decodeStream(conn.getInputStream());
-                conn.disconnect();
+                java.io.File dir = new java.io.File(getContext().getCacheDir(), "tiles");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File f = new java.io.File(dir, z + "_" + tx + "_" + ty + ".png");
+                Bitmap bmp = null;
+                if (f.exists() && f.length() > 80) bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
+                if (bmp == null) {
+                    String host = "abcd".charAt(((tx % 4) + 4) % 4) + ".basemaps.cartocdn.com";
+                    java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
+                            new java.net.URL("https://" + host + "/rastertiles/voyager/" + z + "/" + tx + "/" + ty + ".png").openConnection();
+                    conn.setRequestProperty("User-Agent", "ProGuard/1.0");
+                    conn.setConnectTimeout(4000);
+                    conn.setReadTimeout(4000);
+                    java.io.InputStream in = conn.getInputStream();
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                    in.close();
+                    conn.disconnect();
+                    byte[] raw = bos.toByteArray();
+                    bmp = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+                    if (bmp != null) {
+                        java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                        fos.write(raw);
+                        fos.close();
+                    }
+                }
                 if (bmp != null) {
-                    synchronized (tileCache) { if (tileCache.size() > 300) tileCache.clear(); tileCache.put(key, bmp); }
+                    synchronized (tileCache) {
+                        if (tileCache.size() > 160) tileCache.clear();
+                        tileCache.put(key, bmp);
+                    }
                     postInvalidate();
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            } finally {
+                inflight.remove(key);
+            }
         });
         return null;
     }

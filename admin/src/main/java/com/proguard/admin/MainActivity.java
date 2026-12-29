@@ -59,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
     List<DocumentSnapshot> lastDocs = new ArrayList<>();
     MapView map;
     boolean cameraLocked;
+    boolean homeScreen = true;
     TextView latLine, lngLine, speedLine, chargeLine, batLine, devicePill, mailLine;
     boolean gateOpen;
     boolean wantHide;
@@ -90,6 +91,18 @@ public class MainActivity extends AppCompatActivity {
         });
         if (auth.getCurrentUser() != null) AdminGate.enter(this);
         else AdminChrome.auth(this);
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (homeScreen || auth.getCurrentUser() == null) moveTaskToBack(true);
+                else {
+                    String email = "";
+                    try {
+                        if (auth.getCurrentUser().getEmail() != null) email = auth.getCurrentUser().getEmail();
+                    } catch (Exception ignored) {}
+                    AdminChrome.shell(MainActivity.this, email);
+                }
+            }
+        });
     }
 
     int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

@@ -326,6 +326,7 @@ final class AdminPages {
         ScrollView sv = new ScrollView(a);
         sv.addView(content);
         root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        a.homeScreen = false;
         a.setContentView(root);
     }
 

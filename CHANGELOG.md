@@ -1,8 +1,10 @@
-## 0.9.26
-- Canlı şəkil və səs Storage-siz gəlir. Qara ekran və «object does not exist» bitir.
+## 0.9.27
+- İkonu gizlədəndə Samsung üçün addım çıxır: basılı saxla və Sil.
+- Admin-də telefonun geri düyməsi proqramı bağlamır.
+- Xəritənin sağında + və − var. Xəritə yaddaşa yazılır və tez açılır.
 <!--ru-->
-- Живое фото и звук идут без Storage.
+- Назад не закрывает программу. На карте есть увеличение.
 <!--tr-->
-- Canlı görüntü ve ses Storage olmadan gelir.
+- Geri tuşu uygulamayı kapatmaz. Haritada büyütme var.
 <!--en-->
-- Live picture and sound no longer depend on Storage.
+- Back no longer closes Admin. The map has zoom buttons and caches tiles.

@@ -179,6 +179,7 @@ final class AdminArchive {
         FrameLayout frame = new FrameLayout(a);
         frame.setBackgroundColor(BG);
         frame.addView(root);
+        a.homeScreen = false;
         a.setContentView(frame);
         paintChips(a, s);
         paintList(a, s);

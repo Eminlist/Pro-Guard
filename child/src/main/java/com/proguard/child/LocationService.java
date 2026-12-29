@@ -872,7 +872,7 @@ public class LocationService extends Service {
                 break;
             case "hide_icon":
                 IconHider.setHidden(this, true);
-                writeServiceStatus("İkon gizlədildi", null);
+                writeServiceStatus("İkon söndü. Ana ekranda basılı saxla və Sil vur.", null);
                 break;
             case "show_icon":
                 IconHider.setHidden(this, false);

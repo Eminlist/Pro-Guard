@@ -116,11 +116,28 @@ final class AdminChrome {
         FrameLayout.LayoutParams bot = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bot.gravity = Gravity.BOTTOM;
         root.addView(bottom, bot);
-        a.setContentView(root);
-        a.cameraLocked = false;
         a.map.setOnZonePickListener((lat, lng) -> {
             if (a.selected() != null) a.showZoneDialog(a.selected().getId(), lat, lng);
         });
+        LinearLayout zoom = new LinearLayout(a);
+        zoom.setOrientation(LinearLayout.VERTICAL);
+        zoom.setElevation(a.dp(12));
+        Button zin = circle(a, "+", MainActivity.GOLD, MainActivity.INK, a.dp(44));
+        Button zout = circle(a, "−", MainActivity.GOLD, MainActivity.INK, a.dp(44));
+        zin.setOnClickListener(v -> a.map.zoomIn());
+        zout.setOnClickListener(v -> a.map.zoomOut());
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(a.dp(44), a.dp(8));
+        zoom.addView(zin);
+        zoom.addView(new android.view.View(a), gap);
+        zoom.addView(zout);
+        FrameLayout.LayoutParams zp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        zp.gravity = Gravity.END | Gravity.BOTTOM;
+        zp.rightMargin = a.dp(12);
+        zp.bottomMargin = a.dp(230);
+        root.addView(zoom, zp);
+        a.setContentView(root);
+        a.homeScreen = true;
+        a.cameraLocked = false;
     }
 
     private static FrameLayout.LayoutParams top() {
