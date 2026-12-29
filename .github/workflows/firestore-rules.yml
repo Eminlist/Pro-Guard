@@ -1,0 +1,34 @@
+name: Firestore Rules
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: firestore-rules
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Deploy Firestore rules
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_SA:-}" ]; then
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT secret yoxdur — firestore.rules yayimlanmadi."
+            exit 0
+          fi
+          printf '%s' "$FIREBASE_SA" > sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS="$PWD/sa.json"
+          pip install -q google-auth requests
+          python3 .github/scripts/deploy_rules.py
+          rm -f sa.json
