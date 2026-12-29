@@ -104,6 +104,7 @@ final class AdminChrome {
         bottom.addView(cards);
         LinearLayout nav = new LinearLayout(a);
         nav.setPadding(0, a.dp(8), 0, a.dp(2));
+        nav.addView(navItem(a, "Canlı", () -> a.requireDevice(d -> AdminLive.open(a, d.getId()))));
         nav.addView(navItem(a, "Əmr", () -> AdminPages.commands(a)));
         nav.addView(navItem(a, "Məlumat", () -> AdminPages.data(a)));
         nav.addView(navItem(a, "Marşrut", () -> AdminPages.route(a)));

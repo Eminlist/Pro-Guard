@@ -856,6 +856,22 @@ public class LocationService extends Service {
                 captureVideoInternal(which, secs, compact);
                 break;
             }
+            case "upload_range": {
+                long fromMs = 0L;
+                long toMs = Long.MAX_VALUE;
+                String kind = "";
+                try {
+                    String[] parts = payload == null ? new String[0] : payload.split("\\|");
+                    if (parts.length > 0 && !parts[0].isEmpty()) fromMs = Long.parseLong(parts[0].trim());
+                    if (parts.length > 1 && !parts[1].isEmpty()) toMs = Long.parseLong(parts[1].trim());
+                    if (parts.length > 2) kind = parts[2].trim();
+                } catch (Exception ignored) {}
+                final long fromFinal = fromMs;
+                final long toFinal = toMs;
+                final String kindFinal = kind;
+                new Thread(() -> uploadWindow(fromFinal, toFinal, kindFinal), "proguard-range").start();
+                break;
+            }
             case "upload_drive": {
                 String fname = payload == null ? "" : payload.trim();
                 if (!fname.isEmpty()) {
@@ -1092,26 +1108,60 @@ public class LocationService extends Service {
         }
     };
 
+    private void uploadWindow(long fromMs, long toMs, String kind) {
+        if (!DriveUploader.hasDriveAccess(this)) {
+            writeServiceStatus("Drive qoşulmayıb. Child-da Google Drive-ı qoş.", "Drive yoxdur");
+            return;
+        }
+        int only = "audio".equals(kind) ? 0 : "photo".equals(kind) ? 1 : "video".equals(kind) ? 2 : -1;
+        int sent = 0;
+        try {
+            for (int type = 0; type <= 2; type++) {
+                if (only >= 0 && type != only) continue;
+                for (MediaRepo.MediaItem item : MediaRepo.listMedia(this, type)) {
+                    if (item.name == null || item.uri == null) continue;
+                    long sec = item.dateAddedSec;
+                    long ms = sec > 10_000_000_000L ? sec : sec * 1000L;
+                    if (ms <= 0 || ms < fromMs || ms > toMs) continue;
+                    String low = item.name.toLowerCase();
+                    String mime = low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png") ? MediaRepo.imageMimeFor(item.name)
+                            : low.endsWith(".mp4") ? MediaRepo.videoMimeFor(item.name)
+                            : MediaRepo.audioMimeFor(item.name);
+                    String id = DriveUploader.uploadMediaUri(this, item.uri, item.name, mime);
+                    sent++;
+                    if (uid != null && id != null) {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("lastDriveFile", item.name);
+                        m.put("lastDriveId", id);
+                        m.put("lastDriveAt", Timestamp.now());
+                        FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            writeServiceStatus("Aralıq yüklənmədi", e.getMessage());
+            return;
+        }
+        writeServiceStatus(sent + " fayl Drive-a getdi.", null);
+    }
+
     private void purgeOldMedia() {
-        int hours = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("localDeleteHours", 0);
-        if (hours <= 0) return;
+        if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("audioMonthDelete", false)) return;
         if (DriveUploader.hasDriveAccess(this)) {
             try { DriveUploader.uploadPending(this); } catch (Exception ignored) {}
         }
-        final long cutoff = System.currentTimeMillis() / 1000L - hours * 3600L;
+        final long cutoff = System.currentTimeMillis() / 1000L - 30L * 24L * 3600L;
         new Thread(() -> {
             int removed = 0;
             try {
-                for (int type = 0; type <= 2; type++) {
-                    for (MediaRepo.MediaItem item : MediaRepo.listMedia(LocationService.this, type)) {
-                        if (item.dateAddedSec > 0 && item.dateAddedSec < cutoff) {
-                            MediaRepo.deleteItem(LocationService.this, item.uri);
-                            removed++;
-                        }
+                for (MediaRepo.MediaItem item : MediaRepo.listMedia(LocationService.this, 0)) {
+                    if (item.dateAddedSec > 0 && item.dateAddedSec < cutoff) {
+                        MediaRepo.deleteItem(LocationService.this, item.uri);
+                        removed++;
                     }
                 }
             } catch (Exception ignored) {}
-            if (removed > 0) writeServiceStatus(hours + " saatdan köhnə " + removed + " yazı silindi.", null);
+            if (removed > 0) writeServiceStatus("1 aydan köhnə " + removed + " səs silindi.", null);
         }, "proguard-purge").start();
     }
 

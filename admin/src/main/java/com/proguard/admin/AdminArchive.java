@@ -138,7 +138,16 @@ final class AdminArchive {
         s.bar = row(a);
         s.bar.setGravity(Gravity.CENTER);
         s.bar.setPadding(a.dp(16), a.dp(8), a.dp(16), a.dp(14));
-        TextView save = a.tv("SAXLA", 15, MainActivity.INK, true);
+        TextView range = a.tv("Aralığı yüklə", 14, MainActivity.INK, true);
+        range.setGravity(Gravity.CENTER);
+        range.setBackground(a.round(GOLD, a.dp(22)));
+        range.setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10));
+        range.setOnClickListener(v -> {
+            String kind = ("audio".equals(s.tab) || "photo".equals(s.tab) || "video".equals(s.tab)) ? s.tab : "";
+            a.sendCommand(s.deviceId, "upload_range", s.fromMs + "|" + s.toMs + "|" + kind);
+            a.toast("Bu saat aralığı Drive-a gedir. Sonra tək-tək aç.");
+        });
+        TextView save = a.tv("Seçiləni yüklə", 14, MainActivity.INK, true);
         save.setGravity(Gravity.CENTER);
         save.setBackground(a.round(GOLD, a.dp(22)));
         save.setPadding(a.dp(22), a.dp(10), a.dp(22), a.dp(10));
@@ -151,6 +160,7 @@ final class AdminArchive {
         View g = new View(a);
         g.setLayoutParams(gap);
         del.setOnClickListener(v -> deleteSelected(a, s));
+        s.bar.addView(range);
         s.bar.addView(save);
         s.bar.addView(g);
         s.bar.addView(del);
@@ -218,8 +228,8 @@ final class AdminArchive {
         text.addView(a.tv(it.when, 12, MUTED, false));
         if (it.sizeLabel != null) text.addView(a.tv(it.sizeLabel, 12, MUTED, false));
         row.addView(text);
-        if ("audio".equals(s.tab) && it.name != null) {
-            TextView play = a.tv("Qulaq as", 13, GOLD, true);
+        if (it.name != null && ("audio".equals(s.tab) || "photo".equals(s.tab) || "video".equals(s.tab))) {
+            TextView play = a.tv("audio".equals(s.tab) ? "Qulaq as" : "Bax", 13, GOLD, true);
             play.setPadding(a.dp(8), 0, a.dp(10), 0);
             String nm = it.name;
             play.setOnClickListener(v -> listen(a, s.deviceId, nm));

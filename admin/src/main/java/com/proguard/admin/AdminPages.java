@@ -126,7 +126,7 @@ final class AdminPages {
         final int[] quality = {1};
         final int[] sens = {1};
         final int[] auto = {0};
-        final int[] hours = {0};
+        final int[] month = {0};
         EditText still = field(a, "30");
         EditText days = field(a, "14");
         TextView chosen = info(a, "Seçim: səs Normal, həssaslıq Normal, Drive özü yükləməsin.");
@@ -137,12 +137,14 @@ final class AdminPages {
         box.addView(choiceRow(a, new String[]{"Az", "Normal", "Çox"}, new int[]{0, 1, 2}, sens, chosen, "həssaslıq"));
         box.addView(info(a, "Neçə dəqiqə tərpənməsə xəbər gəlsin"));
         box.addView(still);
-        box.addView(info(a, "Telefondakı yazı neçə gündən sonra silinsin"));
-        box.addView(choiceRow(a, new String[]{"Saxla", "1 gün", "3 gün", "7 gün"}, new int[]{0, 24, 72, 168}, hours, chosen, "silinmə"));
+        box.addView(info(a, "Səs 1 aydan bir silinsin?"));
+        box.addView(info(a, "Sönülü olanda səs qalır. Yanıq olanda yalnız 30 gündən köhnə səs silinir."));
+        box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, month, chosen, "ay"));
         box.addView(info(a, "Drive-da fayl neçə gün qalsın"));
         box.addView(days);
-        box.addView(info(a, "Drive-a özü yükləsin?"));
-        box.addView(choiceRow(a, new String[]{"Yox", "Hə"}, new int[]{0, 1}, auto, chosen, "drive"));
+        box.addView(info(a, "Google Drive-a özü göndərsin?"));
+        box.addView(info(a, "Yanıq: səs, şəkil və video özü gedir. Sönülü: yalnız sən yüklə deyəndə."));
+        box.addView(choiceRow(a, new String[]{"Sönülü", "Yanıq"}, new int[]{0, 1}, auto, chosen, "drive"));
         box.addView(chosen);
         new AlertDialog.Builder(a).setTitle("Ayarlar").setView(scroll(a, box))
                 .setPositiveButton("Göndər", (d, w) -> {
@@ -150,7 +152,7 @@ final class AdminPages {
                             + ";loudSensitivity=" + sens[0]
                             + ";stillMinutes=" + still.getText().toString().trim()
                             + ";driveRetentionDays=" + days.getText().toString().trim()
-                            + ";localDeleteHours=" + hours[0]
+                            + ";audioMonthDelete=" + (month[0] == 1 ? "true" : "false")
                             + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false");
                     a.sendCommand(deviceId, "set_settings", payload);
                 }).setNegativeButton("Ləğv", null).show();
