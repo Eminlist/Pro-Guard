@@ -1,9 +1,8 @@
-## 0.9.16
-- Admin-də Yenilənmə bölməsi: yoxla və test rejimi.
-- Child yalnız əsas versiyanı alır.
+## 0.9.17
+- Child açılınca quraşdırma siyahısı bütün lazımi icazələri istəyir.
 <!--ru-->
-- В Admin есть раздел обновления и тестовый режим.
+- При открытии Child показывается список разрешений.
 <!--tr-->
-- Admin'de güncelleme bölümü ve test modu var.
+- Child açılınca izin listesi çıkar.
 <!--en-->
-- Admin has an update section and a test mode.
+- Child opens a setup list and asks for the permissions it uses.

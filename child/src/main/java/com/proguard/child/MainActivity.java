@@ -348,6 +348,163 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
+    private boolean showingSetup;
+    private boolean askedSetupPerms;
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (showingSetup) showSetup();
+    }
+
+    private void showSetup() {
+        showingSetup = true;
+        if (!askedSetupPerms) {
+            askedSetupPerms = true;
+            askRuntimePermissions();
+        }
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(40, 36, 40, 56);
+        page.addView(tv("Quraşdırma", 28, Color.parseColor("#1B2430"), true));
+        page.addView(tv("Əvvəl bu addımları aç. Hamısı veriləndə proqram düz işləyir.", 14, Color.parseColor("#667085"), false));
+        page.addView(setupHead("NƏZARƏT XİDMƏTİ"));
+        setupRow(page, "Əlçatanlıq", "Bağlanan proqramı ana ekrana qaytarır.", accessibilityOn(), () -> {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+            catch (Exception e) { toast("Ayarlar açılmadı."); }
+        });
+        setupRow(page, "Batareya", "Sistem xidməti bağlamasın.", batteryFree(), () -> {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) { toast("Batareya ayarı açılmadı."); }
+        });
+        page.addView(setupHead("CİHAZ"));
+        setupRow(page, "Mikrofon", "Səs yazısı və canlı səs üçün.", granted(Manifest.permission.RECORD_AUDIO), () -> askRuntimePermissions());
+        setupRow(page, "Kamera", "Şəkil, video və canlı görüntü üçün.", granted(Manifest.permission.CAMERA), () -> askRuntimePermissions());
+        setupRow(page, "Şəkillər", "Kamerayla çəkilən qalereya üçün.", galleryGranted(), () -> askRuntimePermissions());
+        setupRow(page, "Məkan, həmişə", "Arxa fonda yer üçün Həmişə icazə ver.", locationAlways(), () -> {
+            if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) requestBackgroundLocation();
+            else askRuntimePermissions();
+        });
+        setupRow(page, "İstifadə", "Hansı proqram açıqdır, onu görmək üçün.", UsageHelper.hasUsageAccess(this), () -> {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+            catch (Exception e) { toast("Ayarlar açılmadı."); }
+        });
+        setupRow(page, "Administrator", "Uzaqdan kilid üçün. SMS və zəng oxunmur.", adminOn(), () -> {
+            try {
+                ComponentName cn = new ComponentName(this, ProGuardAdminReceiver.class);
+                Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+                i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, cn);
+                i.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Uzaqdan kilid üçündür. SMS və zəngləri oxumur.");
+                startActivity(i);
+            } catch (Exception e) { toast("Administrator açılmadı."); }
+        });
+        Button go = btn("Davam et");
+        go.setOnClickListener(v -> {
+            getSharedPreferences("proguard_media", MODE_PRIVATE).edit().putBoolean("setupDone", true).apply();
+            showingSetup = false;
+            showPanel();
+        });
+        page.addView(go);
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Color.parseColor("#F3F4F6"));
+        sv.addView(page);
+        setContentView(sv);
+    }
+
+    private TextView setupHead(String text) {
+        TextView t = tv(text, 12, Color.parseColor("#1D4ED8"), true);
+        t.setPadding(6, 22, 6, 10);
+        return t;
+    }
+
+    private void setupRow(LinearLayout parent, String title, String sub, boolean ok, Runnable open) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(36, 28, 36, 28);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(Color.WHITE);
+        bg.setCornerRadius(28f);
+        card.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = 16;
+        card.setLayoutParams(lp);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = tv((ok ? "●  " : "○  ") + title, 16, Color.parseColor("#1B2430"), true);
+        name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView state = tv(ok ? "Verildi" : "Aç", 13, ok ? Color.parseColor("#1B7F3A") : Color.parseColor("#0B63CE"), true);
+        top.addView(name);
+        top.addView(state);
+        card.addView(top);
+        card.addView(tv(sub, 13, Color.parseColor("#667085"), false));
+        if (!ok) {
+            View.OnClickListener tap = v -> { if (open != null) open.run(); };
+            card.setOnClickListener(tap);
+            state.setOnClickListener(tap);
+        }
+        parent.addView(card);
+    }
+
+    private boolean granted(String perm) {
+        return ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean galleryGranted() {
+        if (Build.VERSION.SDK_INT >= 33) return granted(Manifest.permission.READ_MEDIA_IMAGES);
+        return granted(Manifest.permission.READ_EXTERNAL_STORAGE);
+    }
+
+    private boolean locationAlways() {
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) && !granted(Manifest.permission.ACCESS_COARSE_LOCATION)) return false;
+        if (Build.VERSION.SDK_INT < 29) return true;
+        return granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+    }
+
+    private boolean batteryFree() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) { return false; }
+    }
+
+    private boolean accessibilityOn() {
+        try {
+            String enabled = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            return enabled != null && enabled.contains(getPackageName());
+        } catch (Exception e) { return false; }
+    }
+
+    private boolean adminOn() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isAdminActive(new ComponentName(this, ProGuardAdminReceiver.class));
+        } catch (Exception e) { return false; }
+    }
+
+    private void askRuntimePermissions() {
+        java.util.ArrayList<String> need = new java.util.ArrayList<>();
+        String[] names = new String[]{
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.CAMERA
+        };
+        for (String n : names) if (!granted(n)) need.add(n);
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (!granted(Manifest.permission.POST_NOTIFICATIONS)) need.add(Manifest.permission.POST_NOTIFICATIONS);
+            if (!granted(Manifest.permission.READ_MEDIA_IMAGES)) need.add(Manifest.permission.READ_MEDIA_IMAGES);
+        } else if (!granted(Manifest.permission.READ_EXTERNAL_STORAGE)) {
+            need.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+        }
+        if (!need.isEmpty()) {
+            ActivityCompat.requestPermissions(this, need.toArray(new String[0]), 91);
+        } else if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            requestBackgroundLocation();
+        }
+    }
+
     private void showPanel() {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) { showAuth(); return; }
@@ -357,6 +514,13 @@ public class MainActivity extends AppCompatActivity {
         root.addView(tv(user.getEmail() == null ? "" : user.getEmail(), 12, MUTED, false));
         statusText = tv("Yüklənir...", 13, MUTED, false);
         root.addView(statusText);
+        if (!getSharedPreferences("proguard_media", MODE_PRIVATE).getBoolean("setupDone", false)) {
+            showSetup();
+            return;
+        }
+        Button setupAgain = btnOutline("Quraşdırma");
+        setupAgain.setOnClickListener(v -> showSetup());
+        root.addView(setupAgain);
 
         codeInput = et("Qoşulma kodu (8 simvol)", false);
         codeInput.setAllCaps(true);
@@ -733,6 +897,7 @@ public class MainActivity extends AppCompatActivity {
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 77) startLocationService();
+        if (showingSetup) showSetup();
     }
 
     private void startLocationService() {
