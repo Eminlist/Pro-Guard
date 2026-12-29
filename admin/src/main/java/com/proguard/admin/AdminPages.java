@@ -126,7 +126,7 @@ final class AdminPages {
         final int[] quality = {1};
         final int[] sens = {1};
         final int[] auto = {0};
-        final int[] hours = {3};
+        final int[] hours = {0};
         EditText still = field(a, "30");
         EditText days = field(a, "14");
         TextView chosen = info(a, "Seçim: səs Normal, həssaslıq Normal, Drive özü yükləməsin.");
@@ -137,8 +137,8 @@ final class AdminPages {
         box.addView(choiceRow(a, new String[]{"Az", "Normal", "Çox"}, new int[]{0, 1, 2}, sens, chosen, "həssaslıq"));
         box.addView(info(a, "Neçə dəqiqə tərpənməsə xəbər gəlsin"));
         box.addView(still);
-        box.addView(info(a, "Telefondakı yazı neçə saatdan sonra silinsin"));
-        box.addView(choiceRow(a, new String[]{"2 saat", "3 saat", "Saxla"}, new int[]{2, 3, 0}, hours, chosen, "silinmə"));
+        box.addView(info(a, "Telefondakı yazı neçə gündən sonra silinsin"));
+        box.addView(choiceRow(a, new String[]{"Saxla", "1 gün", "3 gün", "7 gün"}, new int[]{0, 24, 72, 168}, hours, chosen, "silinmə"));
         box.addView(info(a, "Drive-da fayl neçə gün qalsın"));
         box.addView(days);
         box.addView(info(a, "Drive-a özü yükləsin?"));

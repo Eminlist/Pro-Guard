@@ -218,6 +218,13 @@ final class AdminArchive {
         text.addView(a.tv(it.when, 12, MUTED, false));
         if (it.sizeLabel != null) text.addView(a.tv(it.sizeLabel, 12, MUTED, false));
         row.addView(text);
+        if ("audio".equals(s.tab) && it.name != null) {
+            TextView play = a.tv("Qulaq as", 13, GOLD, true);
+            play.setPadding(a.dp(8), 0, a.dp(10), 0);
+            String nm = it.name;
+            play.setOnClickListener(v -> listen(a, s.deviceId, nm));
+            row.addView(play);
+        }
         if (it.name != null) {
             TextView box = a.tv(s.picked.contains(it.name) ? "✓" : "", 16, MainActivity.INK, true);
             box.setGravity(Gravity.CENTER);
@@ -399,6 +406,26 @@ final class AdminArchive {
         if (n.contains("unlock")) return "unlock";
         if (n.contains("proguard_photo") || n.contains("command")) return "command";
         return "camera";
+    }
+
+    private static void listen(MainActivity a, String deviceId, String name) {
+        a.toast("Səs hazırlanır. Drive qoşulubsa bir azdan açılacaq.");
+        a.sendCommand(deviceId, "upload_drive", name);
+        final com.google.firebase.firestore.ListenerRegistration[] reg = new com.google.firebase.firestore.ListenerRegistration[1];
+        reg[0] = a.db.collection("devices").document(deviceId).addSnapshotListener((snap, err) -> {
+            if (snap == null || !snap.exists()) return;
+            String file = snap.getString("lastDriveFile");
+            String id = snap.getString("lastDriveId");
+            if (name.equals(file) && id != null && !id.isEmpty()) {
+                try { if (reg[0] != null) reg[0].remove(); } catch (Exception ignored) {}
+                try {
+                    a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://drive.google.com/file/d/" + id + "/view")));
+                } catch (Exception e) {
+                    a.toast("Səs açılmadı.");
+                }
+            }
+        });
     }
 
     private static String titleFor(String kind, String cat) {

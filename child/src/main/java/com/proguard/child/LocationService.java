@@ -69,7 +69,7 @@ public class LocationService extends Service {
     private static final String MEDIA_CHANNEL = "proguard_media";
     private static final int NOTIFICATION_ID = 4102;
     private static final int MEDIA_NOTIFICATION_ID = 4103;
-    private static final long SEGMENT_MS = 60L * 1000L;
+    private static final long SEGMENT_MS = 60L * 60 * 1000L;
     private static final long HOURLY_MS = 60L * 60 * 1000L;
     private static final int LOUD_THRESHOLD = 22000;
     private static final long STILL_THRESHOLD_MS = 30L * 60 * 1000L;
@@ -588,6 +588,7 @@ public class LocationService extends Service {
                     try {
                         Uri uri = MediaRepo.importAudioFromFile(this, currentTempFile, name);
                         try { currentTempFile.delete(); } catch (Exception ignored) {}
+                        pushMediaList();
                         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
                         if (p.getBoolean("driveAutoUpload", false)) DriveUploader.uploadPending(this);
                     } catch (Exception ignored) {}
