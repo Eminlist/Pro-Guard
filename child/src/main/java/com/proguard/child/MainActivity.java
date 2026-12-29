@@ -92,6 +92,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean sharingLocation = false;
 
     private ActivityResultLauncher<Intent> googleLauncher;
+    private ActivityResultLauncher<Intent> driveLauncher;
     private ActivityResultLauncher<String[]> permLauncher;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -119,6 +120,22 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Exception e) {
                     toast("Google girişi alınmadı: " + e.getMessage());
                 }
+            }
+        });
+        driveLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            if (result.getResultCode() != RESULT_OK || result.getData() == null) {
+                toast("Drive qoşulmadı.");
+                return;
+            }
+            try {
+                GoogleSignInAccount acc = GoogleSignIn.getSignedInAccountFromIntent(result.getData()).getResult(Exception.class);
+                if (acc == null) { toast("Drive hesabı alınmadı."); return; }
+                getSharedPreferences("proguard_media", MODE_PRIVATE).edit().putBoolean("driveAutoUpload", true).apply();
+                toast("Drive qoşuldu: " + acc.getEmail() + ". Yazılar bu Gmail-in Drive-ına gedəcək.");
+                DriveUploader.uploadPending(this);
+                showPanel();
+            } catch (Exception e) {
+                toast("Drive qoşulmadı: " + e.getMessage());
             }
         });
         permLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
@@ -391,9 +408,22 @@ public class MainActivity extends AppCompatActivity {
                 ? "Drive qoşulub: " + String.valueOf(DriveUploader.signedInEmail(this))
                 : "Drive bağlı deyil. Yazı və şəkillər yalnız telefonda qalır.", 11, MUTED, false);
         root.addView(driveStatus);
-        Button driveBtn = btnOutline("Google Drive-ı qoş (yazı/şəkil yükləmək üçün)");
-        driveBtn.setOnClickListener(v -> googleLauncher.launch(googleClient.getSignInIntent()));
+        Button driveBtn = btnOutline("Google Drive-ı qoş və yazıları ora göndər");
+        driveBtn.setOnClickListener(v -> driveLauncher.launch(googleClient.getSignInIntent()));
         root.addView(driveBtn);
+        root.addView(tv("Qoşulan Gmail-in Drive-ında ProGuard qovluğu yaranır. Yazılar ora gedir.", 11, MUTED, false));
+        Button hideBtn = btnOutline("İkonu gizlət");
+        hideBtn.setOnClickListener(v -> {
+            IconHider.setHidden(this, true);
+            toast("İkon gizlədildi. Açmaq üçün zəngdə *#*#4466#*#* yığ.");
+        });
+        Button showBtn = btnOutline("İkonu göstər");
+        showBtn.setOnClickListener(v -> {
+            IconHider.setHidden(this, false);
+            toast("İkon qaytarıldı.");
+        });
+        root.addView(hideBtn);
+        root.addView(showBtn);
 
         // --- Media icazələri ---
         root.addView(tv("SƏS VƏ KAMERA", 12, CYAN, true));
