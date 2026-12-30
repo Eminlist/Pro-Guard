@@ -117,13 +117,43 @@ final class AdminPages {
             String nm = u.get("appName") instanceof String ? (String) u.get("appName") : pkg;
             long ms = u.get("foregroundMs") instanceof Number ? ((Number) u.get("foregroundMs")).longValue() : 0;
             boolean off = blocked.contains(pkg);
-            box.addView(btn(a, (off ? "Aç: " : "Blokla: ") + nm + " · " + a.fmtDuration(ms), () -> {
-                a.sendCommand(d.getId(), off ? "unblock" : "block", pkg);
+            final String fpkg = pkg;
+            Runnable toggle = () -> {
+                a.sendCommand(d.getId(), off ? "unblock" : "block", fpkg);
                 Set<String> nb = new HashSet<>(blocked);
-                if (off) nb.remove(pkg); else nb.add(pkg);
+                if (off) nb.remove(fpkg); else nb.add(fpkg);
                 a.db.collection("devices").document(d.getId()).update("blockedApps", new ArrayList<>(nb));
-            }));
+            };
+            if (off) {
+                box.addView(btn(a, "Aç: " + nm + " · " + a.fmtDuration(ms), toggle));
+            } else {
+                LinearLayout rowB = new LinearLayout(a);
+                rowB.setOrientation(LinearLayout.HORIZONTAL);
+                Button main = (Button) btn(a, "Blokla: " + nm + " · " + a.fmtDuration(ms), toggle);
+                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                main.setLayoutParams(mlp);
+                rowB.addView(main);
+                Button plus = (Button) btn(a, "⏱", () -> askBlockDuration(a, d.getId(), fpkg, nm, blocked));
+                plus.setLayoutParams(new LinearLayout.LayoutParams(a.dp(52), ViewGroup.LayoutParams.WRAP_CONTENT));
+                rowB.addView(plus);
+                box.addView(rowB);
+            }
         }
+    }
+
+    private static void askBlockDuration(MainActivity a, String deviceId, String pkg, String nm, Set<String> blocked) {
+        final String[] labels = {"30 dəqiqə", "1 saat", "2 saat", "4 saat", "Müddətsiz"};
+        final int[] mins = {30, 60, 120, 240, 0};
+        new android.app.AlertDialog.Builder(a)
+                .setTitle(nm + " — neçə müddət bloklansın?")
+                .setItems(labels, (dlg, w) -> {
+                    a.sendCommand(deviceId, "block", mins[w] > 0 ? pkg + "|" + mins[w] : pkg);
+                    Set<String> nb = new HashSet<>(blocked);
+                    nb.add(pkg);
+                    a.db.collection("devices").document(deviceId).update("blockedApps", new ArrayList<>(nb));
+                    a.toast(mins[w] > 0 ? (nm + " " + labels[w] + " bloklandı") : (nm + " bloklandı"));
+                })
+                .setNegativeButton("Ləğv", null).show();
     }
 
     static void files(MainActivity a) {
@@ -155,6 +185,7 @@ final class AdminPages {
         final int[] sens = {1};
         final int[] auto = {0};
         final int[] gallery = {0};
+        final int[] recMode = {1};
         EditText still = numberBox(a, "özün yaz, məsələn 20");
         EditText days = numberBox(a, "özün yaz, məsələn 14");
         TextView chosen = info(a, "Seçim: səs Normal, həssaslıq Normal, Drive özü yükləməsin.");
@@ -173,6 +204,9 @@ final class AdminPages {
         box.addView(info(a, "Video neçə saniyə çəkilsin"));
         EditText video = numberBox(a, "özün yaz, məsələn 15");
         box.addView(video);
+        box.addView(info(a, "Səs yazısı rejimi"));
+        box.addView(info(a, "Əl ilə: yalnız sən başladanda. Cədvəl: aşağıdakı saat aralığında özü yazır. Daim: fasiləsiz yazır (batareya/yer çox gedir)."));
+        box.addView(choiceRow(a, new String[]{"Əl ilə", "Cədvəl", "Daim"}, new int[]{0, 1, 2}, recMode, chosen, "yazı rejimi"));
         box.addView(info(a, "Cədvəl başlanğıcı"));
         EditText start = numberBox(a, "08:00");
         start.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
@@ -202,6 +236,9 @@ final class AdminPages {
                     + addNum("videoSeconds", video.getText().toString())
                     + addText("scheduleStart", start.getText().toString())
                     + addText("scheduleEnd", end.getText().toString())
+                    + ";recordMode=" + recMode[0]
+                    + ";scheduleEnabled=" + (recMode[0] == 1 ? "true" : "false")
+                    + ";scheduleDaysMask=127"
                     + addText("blockApp", block.getText().toString())
                     + ";driveAutoUpload=" + (auto[0] == 1 ? "true" : "false")
                     + ";galleryAuto=" + (gallery[0] == 1 ? "true" : "false");

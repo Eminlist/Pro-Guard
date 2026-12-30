@@ -1,3 +1,9 @@
+## 0.9.33
+- Konum "ağıllı interval": uşaq tərpənəndə iz qalır, dayananda GPS/data az gedir (batareya + mobil data qənaəti). "Məkanı yenilə" yenə dərhal dəqiq ölçü verir.
+- Səs yazısı rejimi əlavə olundu (Ayarlar): Əl ilə / Cədvəl (iş saatı) / Daim. Əvvəl cədvəl heç aktivləşmirdi — düzəldildi.
+- Müddətli bloklama: "Blokla" sətrinin yanındakı ⏱ düyməsi ilə 30 dəq / 1 / 2 / 4 saat və ya müddətsiz seç. Müddət bitəndə tətbiq özü açılır.
+- "Fayllar" ekranı yeni temaya uyğunlaşdırıldı.
+
 ## 0.9.32
 - "Marşrut" bölməsi silindi (işləmirdi).
 - "Admin-i gizlət" funksiyası tam silindi — bu, ikon gizlədəndən sonra proqrama girilməməsi problemini də aradan qaldırır.

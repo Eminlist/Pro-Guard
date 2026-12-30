@@ -285,9 +285,12 @@ public class LocationService extends Service {
 
     private void startUpdates() {
         if (callback != null) return;
-        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 30000)
-                .setMinUpdateIntervalMillis(15000)
-                .setMinUpdateDistanceMeters(0f).build();
+        // Ağıllı interval: tərpənəndə iz qalır, dayananda yazı/GPS az gedir (batareya+data qənaəti).
+        // 5 dəqiqəlik forcedLocationLoop + 45s nəbz onsuz da onlayn statusu və baza izi saxlayır.
+        // "locate" əmri isə dərhal dəqiq (HIGH_ACCURACY) ölçü verir.
+        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 60000)
+                .setMinUpdateIntervalMillis(45000)
+                .setMinUpdateDistanceMeters(30f).build();
         callback = new LocationCallback() {
             @Override public void onLocationResult(LocationResult result) {
                 Location loc = result.getLastLocation();
@@ -448,8 +451,30 @@ public class LocationService extends Service {
     }
 
     private boolean isInSchedule(SharedPreferences p) {
+        if (!p.getBoolean("scheduleEnabled", false)) return false;
+        return inRecordWindow(p);
+    }
+
+    /** Müddəti bitmiş müvəqqəti blokları avtomatik açır. */
+    private void expireTimedBlocks(SharedPreferences p) {
         try {
-            if (!p.getBoolean("scheduleEnabled", false)) return false;
+            long now = System.currentTimeMillis();
+            java.util.List<String> expired = new java.util.ArrayList<>();
+            for (String key : p.getAll().keySet()) {
+                if (!key.startsWith("blockUntil_")) continue;
+                long until = p.getLong(key, 0);
+                if (until > 0 && now >= until) expired.add(key.substring("blockUntil_".length()));
+            }
+            for (String pkg : expired) {
+                p.edit().remove("blockUntil_" + pkg).apply();
+                applyBlock(pkg, false);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** scheduleEnabled yoxlamadan yalnız saat aralığı + seçilmiş günlər. */
+    private boolean inRecordWindow(SharedPreferences p) {
+        try {
             int startMin = p.getInt("scheduleStartMin", 8 * 60);
             int endMin = p.getInt("scheduleEndMin", 17 * 60);
             int daysMask = p.getInt("scheduleDaysMask", 62); // Mon-Fri bits
@@ -541,13 +566,16 @@ public class LocationService extends Service {
     private void checkSchedule() {
         try {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            if (!p.getBoolean("scheduleEnabled", false)) {
+            expireTimedBlocks(p); // müddəti bitmiş müvəqqəti blokları aç
+            // Yazı rejimi: 0=əl ilə (avtomatik yox), 1=cədvəl (iş saatı), 2=daim.
+            int mode = p.getInt("recordMode", p.getBoolean("scheduleEnabled", false) ? 1 : 0);
+            if (mode == 0) {
                 handler.postDelayed(this::checkSchedule, 60000);
                 return;
             }
-            boolean should = isInSchedule(p); // saat aralığı + seçilmiş günlər (scheduleDaysMask)
+            boolean should = (mode == 2) || inRecordWindow(p); // daim, yaxud cədvəl pəncərəsi
             if (should && !recorderRunning && !audioActive) {
-                startRecordingInternal("schedule");
+                startRecordingInternal(mode == 2 ? "continuous" : "schedule");
             } else if (!should && recorderRunning && audioActive) {
                 stopRecordingInternal("schedule_end");
             }
@@ -884,10 +912,29 @@ public class LocationService extends Service {
                 }
                 break;
             case "block":
-                if (!payload.isEmpty()) applyBlock(payload, true);
+                if (!payload.isEmpty()) {
+                    // payload: "pkg" (müddətsiz) və ya "pkg|dəqiqə" (müddətli blok)
+                    String pkg = payload;
+                    long untilMs = 0;
+                    int bar = payload.indexOf('|');
+                    if (bar > 0) {
+                        pkg = payload.substring(0, bar).trim();
+                        try {
+                            long mins = Long.parseLong(payload.substring(bar + 1).trim());
+                            if (mins > 0) untilMs = System.currentTimeMillis() + mins * 60000L;
+                        } catch (Exception ignored) {}
+                    }
+                    SharedPreferences bp = getSharedPreferences(PREFS, MODE_PRIVATE);
+                    if (untilMs > 0) bp.edit().putLong("blockUntil_" + pkg, untilMs).apply();
+                    else bp.edit().remove("blockUntil_" + pkg).apply();
+                    applyBlock(pkg, true);
+                }
                 break;
             case "unblock":
-                if (!payload.isEmpty()) applyBlock(payload, false);
+                if (!payload.isEmpty()) {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("blockUntil_" + payload).apply();
+                    applyBlock(payload, false);
+                }
                 break;
             case "unblock_settings":
                 applyBlock("com.android.settings", false);

@@ -27,10 +27,10 @@ import java.util.Map;
 
 /** Şəkildəki arxiv: tarix süzgəci, kateqoriya, seçim, saxla və sil. */
 final class AdminArchive {
-    private static final int BG = 0xFF3A4634;
+    private static final int BG = MainActivity.OLIVE_DEEP;
     private static final int GOLD = MainActivity.GOLD;
-    private static final int MUTED = 0xFFC8C2B0;
-    private static final int LINE = 0xFF2E3828;
+    private static final int MUTED = 0xFFAEC2CC;
+    private static final int LINE = 0xFF24303C;
     private static final String[] TABS = {"Məkan", "Kontakt", "Zəng", "Foto", "Səs", "Video"};
     private static final String[] KEYS = {"loc", "sms", "call", "photo", "audio", "video"};
     private static final String[] PHOTO_KEYS = {"all", "camera", "screenshot", "command", "unlock"};
@@ -362,7 +362,7 @@ final class AdminArchive {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(8));
-        box.setBackgroundColor(0xFF2C3324);
+        box.setBackgroundColor(0xFF1C2A36);
         box.addView(a.tv("Ehtiyat nüsxə", 18, GOLD, true));
         box.addView(a.tv("Şəkil və videolar Child-dakı Gmail-in Drive/ProGuard qovluğuna yazılır.", 13, MUTED, false));
         CheckBox quality = check(a, "Çəkiliş keyfiyyətini saxla", true);
