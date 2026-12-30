@@ -1074,6 +1074,57 @@ public class LocationService extends Service {
                 }
                 break;
             }
+            case "fetch_audio": {
+                // Səsi Firebase Storage-a yükləyib yüklənmə linkini Firestore-a yazır (admin proqram içində dinləsin — Drive lazım deyil).
+                final String fname = payload == null ? "" : payload.trim();
+                if (!fname.isEmpty() && uid != null) {
+                    new Thread(() -> {
+                        try {
+                            android.net.Uri target = null;
+                            for (MediaRepo.MediaItem item : MediaRepo.listMedia(LocationService.this, 0)) {
+                                if (fname.equals(item.name)) { target = item.uri; break; }
+                            }
+                            if (target == null) {
+                                Map<String, Object> m = new HashMap<>();
+                                m.put("fetchAudioName", fname);
+                                m.put("fetchAudioUrl", "");
+                                m.put("fetchAudioError", "Səs faylı tapılmadı");
+                                FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                                return;
+                            }
+                            com.google.firebase.storage.StorageReference ref =
+                                    com.google.firebase.storage.FirebaseStorage.getInstance()
+                                            .getReference("devices/" + uid + "/audio/" + fname);
+                            ref.putFile(target).continueWithTask(t -> {
+                                if (!t.isSuccessful() && t.getException() != null) throw t.getException();
+                                return ref.getDownloadUrl();
+                            }).addOnSuccessListener(url -> {
+                                Map<String, Object> m = new HashMap<>();
+                                m.put("fetchAudioName", fname);
+                                m.put("fetchAudioUrl", url.toString());
+                                m.put("fetchAudioError", "");
+                                m.put("fetchAudioAt", Timestamp.now());
+                                FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                            }).addOnFailureListener(e -> {
+                                Map<String, Object> m = new HashMap<>();
+                                m.put("fetchAudioName", fname);
+                                m.put("fetchAudioUrl", "");
+                                m.put("fetchAudioError", "Yüklənmədi: " + e.getMessage());
+                                FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                            });
+                        } catch (Exception e) {
+                            try {
+                                Map<String, Object> m = new HashMap<>();
+                                m.put("fetchAudioName", fname);
+                                m.put("fetchAudioUrl", "");
+                                m.put("fetchAudioError", "Xəta: " + e.getMessage());
+                                FirebaseFirestore.getInstance().collection("devices").document(uid).update(m);
+                            } catch (Exception ignored) {}
+                        }
+                    }, "proguard-fetch-audio").start();
+                }
+                break;
+            }
             case "refresh_media":
                 pushMediaList();
                 break;
