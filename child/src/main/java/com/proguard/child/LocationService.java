@@ -567,6 +567,11 @@ public class LocationService extends Service {
         try {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             expireTimedBlocks(p); // müddəti bitmiş müvəqqəti blokları aç
+            // Canlı səs açıqkən mikrofonu fon yazısı tutmasın.
+            if (live != null && live.isAudioLive()) {
+                handler.postDelayed(this::checkSchedule, 60000);
+                return;
+            }
             // Yazı rejimi: 0=əl ilə (avtomatik yox), 1=cədvəl (iş saatı), 2=daim.
             int mode = p.getInt("recordMode", p.getBoolean("scheduleEnabled", false) ? 1 : 0);
             if (mode == 0) {
@@ -616,6 +621,7 @@ public class LocationService extends Service {
     private void startRecordingInternal(String reason) {
         synchronized (mediaLock) {
             if (recorderRunning) return;
+            if (live != null && live.isAudioLive()) return; // canlı səs mikrofonu tutub
             if (!hasMicPermission()) {
                 updateMediaStatus("Mikrofon icazəsi yoxdur");
                 return;
@@ -984,6 +990,9 @@ public class LocationService extends Service {
                     writeServiceStatus(null, "Canlı səs üçün mikrofon icazəsi yoxdur");
                     break;
                 }
+                // Mikrofon tək istifadəlidir: fon yazısı işləyirsə, canlı səs üçün onu dayandır.
+                // Canlı bitəndən sonra checkSchedule (60s) rejimə görə yazını özü bərpa edir.
+                if (recorderRunning) stopRecordingInternal("live_audio");
                 promoteForeground();
                 live().startAudio();
                 break;

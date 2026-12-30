@@ -1,3 +1,6 @@
+## 0.9.35
+- Canlı səs düzəlişi: cədvəl/daim səs yazısı açıq olanda mikrofonu tutduğu üçün canlı baxışda səs gəlmirdi (yalnız şəkil). İndi canlı səs açılanda fon yazısı müvəqqəti dayanır, canlı bitəndə özü bərpa olunur — canlı video+səs yenə işləyir.
+
 ## 0.9.34
 - Səsə proqramın içində "Qulaq as" — artıq Drive brauzerdə açılmır. Səs Firebase Storage üzərindən birbaşa proqramda oynadılır (oynat/dayandır). Drive "giriş lazım" problemi aradan qalxır.
 
