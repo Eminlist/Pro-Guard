@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * Telegram bot ilə valideynlərə xəbərdarlıq göndərir.
- * Token build zamanı BuildConfig-a yazılır (GitHub Secret-dən).
+ * Token APK-ya yazılmır; Child ayarlarında daxil edilir və telefonda saxlanılır.
  * Chat ID-lər telefonda ayar kimi saxlanılır (BuildConfig-da boşdursa).
  */
 public final class TelegramNotifier {

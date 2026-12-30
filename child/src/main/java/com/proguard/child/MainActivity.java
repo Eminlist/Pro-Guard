@@ -694,7 +694,7 @@ public class MainActivity extends AppCompatActivity {
 
         // --- Valideyn PIN və Telegram ---
         root.addView(tv("TƏHLÜKƏSİZLİK VƏ TELEGRAM", 12, CYAN, true));
-        root.addView(tv("PIN qoysanız, tətbiq hər açılışda onu soruşacaq. Telegram tokeni adətən APK-ya GitHub Secret-dən yazılır; burada dəyişə də bilərsiniz.", 11, MUTED, false));
+        root.addView(tv("PIN qoysanız, tətbiq hər açılışda onu soruşacaq. Telegram tokeni APK-da saxlanılmır. Valideyn admin paneldən yazsa, bura avtomatik gəlir; burada da əl ilə yaza bilərsən.", 11, MUTED, false));
         Button pinBtn = btnOutline("Valideyn PIN-i təyin et");
         pinBtn.setOnClickListener(v -> showSetPinDialog());
         root.addView(pinBtn);
@@ -816,6 +816,11 @@ public class MainActivity extends AppCompatActivity {
                 codeInput.setVisibility(View.GONE);
                 pairBtn.setVisibility(View.GONE);
                 statusText.setText("Valideyn hesabına qoşulub ✓");
+                String tgTk = snap.getString("telegramToken");
+                String tgIds = snap.getString("telegramChatIds");
+                boolean hasTgTk = tgTk != null && !tgTk.isEmpty();
+                boolean hasTgIds = tgIds != null && !tgIds.isEmpty();
+                if (hasTgTk || hasTgIds) TelegramNotifier.saveSettings(this, hasTgTk ? tgTk : null, hasTgIds ? tgIds : null);
             } else {
                 linked = false;
                 locSwitch.setEnabled(false);

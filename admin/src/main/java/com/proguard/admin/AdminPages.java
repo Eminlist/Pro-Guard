@@ -15,6 +15,7 @@ import android.widget.TextView;
 import com.google.firebase.firestore.DocumentSnapshot;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +90,7 @@ final class AdminPages {
             box.addView(btn(a, "Giriş kilidi", () -> AdminGate.choose(a)));
             box.addView(btn(a, "Yenilənmə", () -> update(a)));
             box.addView(btn(a, "Cihaz ayarları", () -> settings(a, d.getId())));
+            box.addView(btn(a, "Telegram xəbərdarlıq", () -> telegram(a, d.getId(), d)));
             box.addView(btn(a, "Bu məkanla zona yarat", () -> {
                 Double lat = d.getDouble("latitude");
                 Double lng = d.getDouble("longitude");
@@ -245,6 +247,32 @@ final class AdminPages {
             a.sendCommand(deviceId, "set_settings", payload);
         }));
         showPage(a, "Ayarlar", box);
+    }
+
+    static void telegram(MainActivity a, String deviceId, DocumentSnapshot d) {
+        LinearLayout box = sheet(a);
+        box.addView(info(a, "Tokeni bir dəfə bura yaz — uşağın telefonuna avtomatik gedir və orada qalır. Token APK-da saxlanılmır."));
+        box.addView(info(a, "Bot tokeni (BotFather-dən)"));
+        EditText token = numberBox(a, "məs. 123456:ABC...");
+        token.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        String curTk = d.getString("telegramToken");
+        if (curTk != null) token.setText(curTk);
+        box.addView(token);
+        box.addView(info(a, "Chat ID-lər (vergüllə, məs. 123,456)"));
+        EditText ids = numberBox(a, "məs. 123456789");
+        ids.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        String curIds = d.getString("telegramChatIds");
+        if (curIds != null) ids.setText(curIds);
+        box.addView(ids);
+        box.addView(btn(a, "Yadda saxla", () -> {
+            Map<String, Object> m = new HashMap<>();
+            m.put("telegramToken", token.getText().toString().trim());
+            m.put("telegramChatIds", ids.getText().toString().trim());
+            a.db.collection("devices").document(deviceId).update(m)
+                    .addOnSuccessListener(r -> a.toast("Telegram ayarı uşağa göndərildi."))
+                    .addOnFailureListener(e -> a.toast("Saxlanmadı: " + a.msgOf(e)));
+        }));
+        showPage(a, "Telegram xəbərdarlıq", box);
     }
 
     static void dataSaver(MainActivity a, String deviceId, DocumentSnapshot d) {

@@ -1,3 +1,8 @@
+## 0.9.36
+- Telegram tokeni artıq APK-nın içində saxlanılmır (açıq repoda sızma riski aradan qalxır). Bu versiyaya keçməzdən ƏVVƏL uşaq tətbiqində "Telegram ayarlarını yadda saxla və test et" düyməsinə bir dəfə bas ki, token telefonda qalsın.
+- Valideyn giriş kodu daha güclü qorunur: duz (salt) + 5 səhv cəhddən sonra artan gözləmə vaxtı. Mövcud kodun dəyişmir.
+- Telegram tokeni artıq valideyn tərəfindən admin paneldən bir dəfə yazılır və uşağın telefonuna avtomatik gedir (hər dəfə əl ilə yazmaq lazım deyil). Admin → cihaz → "Telegram xəbərdarlıq".
+
 ## 0.9.35
 - Canlı səs düzəlişi: cədvəl/daim səs yazısı açıq olanda mikrofonu tutduğu üçün canlı baxışda səs gəlmirdi (yalnız şəkil). İndi canlı səs açılanda fon yazısı müvəqqəti dayanır, canlı bitəndə özü bərpa olunur — canlı video+səs yenə işləyir.
 

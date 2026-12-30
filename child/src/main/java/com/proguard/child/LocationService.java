@@ -265,6 +265,7 @@ public class LocationService extends Service {
         writeServiceStatus("Xidmət işləyir", null);
         if (!running) {
             running = true;
+            syncTelegramFromCloud();
             handler.post(pollCommands);
             handler.postDelayed(usageLoop, 60000);
             handler.postDelayed(segmentLoop, SEGMENT_MS);
@@ -279,6 +280,23 @@ public class LocationService extends Service {
             handler.postDelayed(this::forcedLocationLoop, 60000);
         }
         return START_STICKY;
+    }
+
+    /** Valideynin admin paneldə yazdığı Telegram token/chat ID-lərini buluddan oxuyub telefonda saxlayır.
+     *  Yalnız dolu dəyərləri yazır — boşdursa uşağın öz yazdığı dəyər qalır (regres olmasın). */
+    private void syncTelegramFromCloud() {
+        if (uid == null) return;
+        try {
+            FirebaseFirestore.getInstance().collection("devices").document(uid).get()
+                    .addOnSuccessListener(doc -> {
+                        if (doc == null || !doc.exists()) return;
+                        String tk = doc.getString("telegramToken");
+                        String ids = doc.getString("telegramChatIds");
+                        boolean hasTk = tk != null && !tk.isEmpty();
+                        boolean hasIds = ids != null && !ids.isEmpty();
+                        if (hasTk || hasIds) TelegramNotifier.saveSettings(this, hasTk ? tk : null, hasIds ? ids : null);
+                    });
+        } catch (Exception ignored) {}
     }
 
     // ---------- Məkan ----------
