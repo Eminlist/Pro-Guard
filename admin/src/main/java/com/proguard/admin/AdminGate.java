@@ -68,7 +68,7 @@ final class AdminGate {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(a.dp(28), a.dp(48), a.dp(28), a.dp(28));
         box.setBackgroundColor(MainActivity.OLIVE);
-        box.addView(a.tv("PRO GUARD", 26, MainActivity.GOLD, true));
+        box.addView(a.tv("ProGuard™", 26, MainActivity.GOLD, true));
         box.addView(a.tv("finger".equals(mode) ? "Barmaq izini oxut." : "Kodu yaz.", 14, MainActivity.CREAM, false));
         if ("finger".equals(mode)) {
             Button b = btn(a, "Barmaq izi");

@@ -26,7 +26,7 @@ final class AdminChrome {
         lp.bottomMargin = a.dp(16);
         logo.setLayoutParams(lp);
         box.addView(logo);
-        box.addView(a.tv("ProGuard", 28, MainActivity.CREAM, true));
+        box.addView(a.tv("ProGuard™", 28, MainActivity.CREAM, true));
         box.addView(a.tv("Valideyn hesabı", 14, MainActivity.GOLD, false));
         EditText email = field(a, "E-poçt", false);
         EditText pass = field(a, "Şifrə", true);
@@ -66,8 +66,8 @@ final class AdminChrome {
         LinearLayout titles = new LinearLayout(a);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(a.dp(10), 0, a.dp(8), 0);
-        titles.addView(a.tv("ProGuard", 16, MainActivity.CREAM, true));
-        a.mailLine = a.tv(email, 11, Color.parseColor("#D5DCC4"), false);
+        titles.addView(a.tv("ProGuard™", 16, MainActivity.CREAM, true));
+        a.mailLine = a.tv(email, 11, Color.parseColor("#AEC2CC"), false);
         titles.addView(a.mailLine);
         titles.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         header.addView(titles);
@@ -149,12 +149,13 @@ final class AdminChrome {
     private static LinearLayout stat(MainActivity a, String title) {
         LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(a.round(MainActivity.GOLD, a.dp(12)));
-        c.setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(8));
+        c.setBackground(a.round(Color.WHITE, a.dp(14)));
+        c.setElevation(a.dp(2));
+        c.setPadding(a.dp(10), a.dp(10), a.dp(10), a.dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(108), 1f);
-        lp.setMargins(a.dp(4), 0, a.dp(4), 0);
+        lp.setMargins(a.dp(5), 0, a.dp(5), 0);
         c.setLayoutParams(lp);
-        c.addView(a.tv(title, 11, MainActivity.INK, true));
+        c.addView(a.tv(title, 11, MainActivity.GOLD, true));
         if ("Koordinatlar".equals(title)) {
             a.latLine = a.tv("—", 11, MainActivity.INK, false);
             a.lngLine = a.tv("—", 11, MainActivity.INK, true);
@@ -191,7 +192,7 @@ final class AdminChrome {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button b = circle(a, label.substring(0, 1), MainActivity.OLIVE_DEEP, MainActivity.GOLD, a.dp(52));
+        Button b = circle(a, label.substring(0, 1), MainActivity.OLIVE_DEEP, MainActivity.CREAM, a.dp(52));
         b.setOnClickListener(v -> action.run());
         col.addView(b);
         TextView lab = a.tv(label, 11, MainActivity.CREAM, false);
@@ -205,10 +206,10 @@ final class AdminChrome {
     private static EditText field(MainActivity a, String hint, boolean password) {
         EditText e = new EditText(a);
         e.setHint(hint);
-        e.setHintTextColor(Color.parseColor("#9AA58A"));
+        e.setHintTextColor(Color.parseColor("#7F93A0"));
         e.setTextColor(MainActivity.CREAM);
         e.setSingleLine(true);
-        e.setBackground(a.round(Color.parseColor("#3A4628"), a.dp(12)));
+        e.setBackground(a.round(Color.parseColor("#1C3542"), a.dp(12)));
         e.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = a.dp(10);
