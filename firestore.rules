@@ -36,7 +36,14 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
       allow update: if signedIn() && (
         resource.data.ownerUid == request.auth.uid
-        || request.resource.data.childUid == request.auth.uid
+        || (
+          // Uşaq yalnız istifadə olunmamış, vaxtı bitməmiş kodu öz uid-si ilə bağlaya bilər.
+          resource.data.used == false
+          && request.time < resource.data.expiresAt
+          && request.resource.data.used == true
+          && request.resource.data.childUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'childUid'])
+        )
       );
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }

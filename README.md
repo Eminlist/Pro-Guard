@@ -20,4 +20,4 @@
 ## Yeniləmə
 Tətbiq açılarkən GitHub Release-dən yeni versiya yoxlanılır.
 
-Build: GitHub Actions → **Build and Release** → version: `0.8.0`
+Build: GitHub Actions → **Build and Release** (versiya: `version.properties`)
