@@ -1,3 +1,9 @@
+## 0.9.32
+- "Marşrut" bölməsi silindi (işləmirdi).
+- "Admin-i gizlət" funksiyası tam silindi — bu, ikon gizlədəndən sonra proqrama girilməməsi problemini də aradan qaldırır.
+- Çıxış artıq əsas ekrandan da əlçatandır: yuxarı soldakı dəyirmi nişana bas → "Çıxış" (başqa hesabla girmək üçün).
+- Tətbiq siyahısı: uşaq telefonundakı daha çox tətbiq görünür və paket adı yerinə əsl ad (məs. "Chrome") göstərilir.
+
 ## 0.9.31
 - Yeni ad və loqo: uşaq tətbiqi "Guard™", valideyn tətbiqi "ProGuard™"; yeni qalxan ikonu (mavi + yaşıl √).
 - Valideyn tətbiqinə müasir, təmkinli görünüş: teal-navy başlıq/menyu, təmiz ağ məlumat kartları, yalnız cüzi qızılı aksent. Köhnə zeytun-sarı "robotik" görünüş dəyişdirildi.
