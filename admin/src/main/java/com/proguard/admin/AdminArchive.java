@@ -464,23 +464,68 @@ final class AdminArchive {
     }
 
     private static void listen(MainActivity a, String deviceId, String name) {
-        a.toast("Səs hazırlanır. Drive qoşulubsa bir azdan açılacaq.");
-        a.sendCommand(deviceId, "upload_drive", name);
+        a.toast("Səs hazırlanır — proqramın içində açılacaq.");
+        a.sendCommand(deviceId, "fetch_audio", name);
         final com.google.firebase.firestore.ListenerRegistration[] reg = new com.google.firebase.firestore.ListenerRegistration[1];
+        final boolean[] done = {false};
         reg[0] = a.db.collection("devices").document(deviceId).addSnapshotListener((snap, err) -> {
-            if (snap == null || !snap.exists()) return;
-            String file = snap.getString("lastDriveFile");
-            String id = snap.getString("lastDriveId");
-            if (name.equals(file) && id != null && !id.isEmpty()) {
+            if (snap == null || !snap.exists() || done[0]) return;
+            String file = snap.getString("fetchAudioName");
+            if (!name.equals(file)) return;
+            String url = snap.getString("fetchAudioUrl");
+            String error = snap.getString("fetchAudioError");
+            if (error != null && !error.isEmpty()) {
+                done[0] = true;
                 try { if (reg[0] != null) reg[0].remove(); } catch (Exception ignored) {}
-                try {
-                    a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://drive.google.com/file/d/" + id + "/view")));
-                } catch (Exception e) {
-                    a.toast("Səs açılmadı.");
-                }
+                a.toast("Səs alınmadı: " + error);
+            } else if (url != null && !url.isEmpty()) {
+                done[0] = true;
+                try { if (reg[0] != null) reg[0].remove(); } catch (Exception ignored) {}
+                playAudio(a, url, name);
             }
         });
+    }
+
+    /** Səsi proqramın içində oynadır (Drive lazım deyil — Storage linkini stream edir). */
+    private static void playAudio(MainActivity a, String url, String name) {
+        try {
+            final android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            mp.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            mp.setDataSource(url);
+
+            LinearLayout box = new LinearLayout(a);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(a.dp(20), a.dp(16), a.dp(20), a.dp(8));
+            final TextView status = a.tv("Hazırlanır…", 14, MUTED, false);
+            box.addView(status);
+            final android.widget.Button toggle = new android.widget.Button(a);
+            toggle.setText("Dayandır");
+            toggle.setEnabled(false);
+            box.addView(toggle);
+
+            android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(a)
+                    .setTitle("Səs: " + name)
+                    .setView(box)
+                    .setNegativeButton("Bağla", null)
+                    .create();
+            dlg.setOnDismissListener(d -> { try { mp.release(); } catch (Exception ignored) {} });
+
+            toggle.setOnClickListener(v -> {
+                try {
+                    if (mp.isPlaying()) { mp.pause(); toggle.setText("Oynat"); status.setText("Dayandı"); }
+                    else { mp.start(); toggle.setText("Dayandır"); status.setText("Oynayır…"); }
+                } catch (Exception ignored) {}
+            });
+            mp.setOnPreparedListener(m -> { status.setText("Oynayır…"); toggle.setEnabled(true); m.start(); });
+            mp.setOnCompletionListener(m -> { status.setText("Bitdi"); toggle.setText("Yenidən"); });
+            mp.setOnErrorListener((m, what, extra) -> { status.setText("Oynatma xətası"); return true; });
+            mp.prepareAsync();
+            dlg.show();
+        } catch (Exception e) {
+            a.toast("Səs açılmadı: " + e.getMessage());
+        }
     }
 
     private static String titleFor(String kind, String cat) {

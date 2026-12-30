@@ -1,3 +1,6 @@
+## 0.9.34
+- Səsə proqramın içində "Qulaq as" — artıq Drive brauzerdə açılmır. Səs Firebase Storage üzərindən birbaşa proqramda oynadılır (oynat/dayandır). Drive "giriş lazım" problemi aradan qalxır.
+
 ## 0.9.33
 - Konum "ağıllı interval": uşaq tərpənəndə iz qalır, dayananda GPS/data az gedir (batareya + mobil data qənaəti). "Məkanı yenilə" yenə dərhal dəqiq ölçü verir.
 - Səs yazısı rejimi əlavə olundu (Ayarlar): Əl ilə / Cədvəl (iş saatı) / Daim. Əvvəl cədvəl heç aktivləşmirdi — düzəldildi.
