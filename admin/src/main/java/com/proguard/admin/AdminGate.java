@@ -14,6 +14,7 @@ import java.security.MessageDigest;
 /** Admin açılış kilidi. Sönülü, barmaq izi, 4 rəqəm, 6 rəqəm və ya hərf. */
 final class AdminGate {
     private static final String P = "admin_gate";
+    private static final long MAX_LOCK_MS = 15 * 60_000L;
 
     private AdminGate() {}
 
@@ -83,10 +84,23 @@ final class AdminGate {
         box.addView(code);
         Button open = btn(a, "Aç");
         open.setOnClickListener(v -> {
-            if (hash(code.getText().toString().trim()).equals(a.getSharedPreferences(P, 0).getString("hash", ""))) {
+            android.content.SharedPreferences p = a.getSharedPreferences(P, 0);
+            long wait = p.getLong("lockUntil", 0) - System.currentTimeMillis();
+            if (wait > 0 && wait <= MAX_LOCK_MS) { a.toast("Çox səhv cəhd. " + (wait / 1000 + 1) + " saniyə gözlə."); return; }
+            String typed = code.getText().toString().trim();
+            if (matches(p, typed)) {
+                // Köhnə (duzsuz) kod ilk düzgün girişdə yeni formata keçir.
+                if (p.getString("salt", "").isEmpty()) store(p, mode, typed);
+                p.edit().remove("fails").remove("lockUntil").apply();
                 a.gateOpen = true;
                 a.showDashboard();
-            } else a.toast("Kod səhvdir.");
+            } else {
+                int fails = p.getInt("fails", 0) + 1;
+                android.content.SharedPreferences.Editor e = p.edit().putInt("fails", fails);
+                if (fails >= 5) e.putLong("lockUntil", System.currentTimeMillis() + Math.min(MAX_LOCK_MS, 30_000L << Math.min(fails - 5, 5)));
+                e.apply();
+                a.toast("Kod səhvdir.");
+            }
         });
         box.addView(open);
         a.setContentView(box);
@@ -111,9 +125,34 @@ final class AdminGate {
     }
 
     private static void save(MainActivity a, String mode, String code) {
-        a.getSharedPreferences(P, 0).edit().putString("mode", mode).putString("hash", code.isEmpty() ? "" : hash(code)).apply();
+        store(a.getSharedPreferences(P, 0), mode, code);
         a.gateOpen = true;
         a.toast("off".equals(mode) ? "Kilid söndü." : "Giriş kilidi yadda saxlanıldı.");
+    }
+
+    private static void store(android.content.SharedPreferences p, String mode, String code) {
+        String salt = "", hash = "";
+        if (!code.isEmpty()) {
+            byte[] s = new byte[16];
+            new java.security.SecureRandom().nextBytes(s);
+            salt = hex(s);
+            hash = slowHash(code, salt);
+            if (hash.isEmpty()) { salt = ""; hash = hash(code); }
+        }
+        p.edit().putString("mode", mode).putString("salt", salt).putString("hash", hash).apply();
+    }
+
+    private static boolean matches(android.content.SharedPreferences p, String code) {
+        String salt = p.getString("salt", "");
+        String now = salt.isEmpty() ? hash(code) : slowHash(code, salt);
+        return !now.isEmpty() && now.equals(p.getString("hash", ""));
+    }
+
+    private static String slowHash(String code, String salt) {
+        try {
+            javax.crypto.spec.PBEKeySpec k = new javax.crypto.spec.PBEKeySpec(code.toCharArray(), salt.getBytes(StandardCharsets.UTF_8), 60_000, 256);
+            return hex(javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(k).getEncoded());
+        } catch (Exception e) { return ""; }
     }
 
     private static String mode(MainActivity a) {
@@ -123,11 +162,14 @@ final class AdminGate {
 
     private static String hash(String s) {
         try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
-            StringBuilder o = new StringBuilder();
-            for (byte b : d) o.append(String.format("%02x", b));
-            return o.toString();
+            return hex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) { return ""; }
+    }
+
+    private static String hex(byte[] d) {
+        StringBuilder o = new StringBuilder();
+        for (byte b : d) o.append(String.format("%02x", b));
+        return o.toString();
     }
 
     private static EditText codeField(MainActivity a, String hint, boolean digits) {

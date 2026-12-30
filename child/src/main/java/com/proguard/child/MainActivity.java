@@ -694,7 +694,7 @@ public class MainActivity extends AppCompatActivity {
 
         // --- Valideyn PIN və Telegram ---
         root.addView(tv("TƏHLÜKƏSİZLİK VƏ TELEGRAM", 12, CYAN, true));
-        root.addView(tv("PIN qoysanız, tətbiq hər açılışda onu soruşacaq. Telegram tokeni adətən APK-ya GitHub Secret-dən yazılır; burada dəyişə də bilərsiniz.", 11, MUTED, false));
+        root.addView(tv("PIN qoysanız, tətbiq hər açılışda onu soruşacaq. Telegram tokeni APK-da saxlanılmır; onu burada yazıb yadda saxlayın.", 11, MUTED, false));
         Button pinBtn = btnOutline("Valideyn PIN-i təyin et");
         pinBtn.setOnClickListener(v -> showSetPinDialog());
         root.addView(pinBtn);

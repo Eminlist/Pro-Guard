@@ -57,15 +57,6 @@ jobs:
           echo "$ADMIN_JSON" | base64 --decode > admin/google-services.json
           echo "$CHILD_JSON" | base64 --decode > child/google-services.json
 
-      - name: Inject Maps API Key
-        if: steps.v.outputs.go == 'yes'
-        env:
-          MAPS_KEY: ${{ secrets.MAPS_API_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$MAPS_KEY" || { echo "Missing MAPS_API_KEY"; exit 1; }
-          sed -i "s/\${MAPS_API_KEY}/$MAPS_KEY/g" admin/src/main/AndroidManifest.xml
-
       - name: Signing key
         if: steps.v.outputs.go == 'yes'
         env:
@@ -81,7 +72,6 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_IDS }}
         run: gradle --no-daemon :admin:assembleRelease :child:assembleRelease
 
