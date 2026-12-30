@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ProGuard Child</string>
+    <string name="app_name">Guard™</string>
     <string name="admin_desc">ProGuard Child-ın silinmədən qorunması</string>
     <string name="block_desc">Valideynin bağladığı proqramı açanda ana ekrana qaytarır.</string>
 </resources>

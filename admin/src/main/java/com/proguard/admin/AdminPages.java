@@ -330,7 +330,7 @@ final class AdminPages {
         b.setText(text);
         b.setAllCaps(false);
         b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-        b.setTextColor(android.graphics.Color.parseColor("#1C2414"));
+        b.setTextColor(android.graphics.Color.parseColor("#13212E"));
         b.setTextSize(16);
         b.setBackgroundColor(android.graphics.Color.WHITE);
         b.setPadding(a.dp(18), a.dp(16), a.dp(18), a.dp(16));
@@ -344,7 +344,7 @@ final class AdminPages {
     private static void showPage(MainActivity a, String title, View content) {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(android.graphics.Color.parseColor("#F4F1E8"));
+        root.setBackgroundColor(android.graphics.Color.parseColor("#F2F5FA"));
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);

@@ -1,3 +1,23 @@
+## 0.9.31
+- Yeni ad və loqo: uşaq tətbiqi "Guard™", valideyn tətbiqi "ProGuard™"; yeni qalxan ikonu (mavi + yaşıl √).
+- Valideyn tətbiqinə müasir, təmkinli görünüş: teal-navy başlıq/menyu, təmiz ağ məlumat kartları, yalnız cüzi qızılı aksent. Köhnə zeytun-sarı "robotik" görünüş dəyişdirildi.
+- Daxili başlıqlar yeni adlara uyğunlaşdırıldı; icazə siyahılarında tətbiq "Guard™" kimi görünür.
+- Silinmə qoruması (device-admin) onsuz da mövcuddur — quraşdırmada aktivləşdirilir.
+
+<!--ru-->
+- Новое имя и логотип: детское приложение «Guard™», родительское «ProGuard™»; новая иконка-щит.
+- Современный, сдержанный вид родительского приложения: тёмно-бирюзовые панели, чистые белые карточки, лишь лёгкий золотой акцент.
+- Внутренние заголовки приведены к новым именам.
+
+<!--tr-->
+- Yeni ad ve logo: çocuk uygulaması "Guard™", ebeveyn "ProGuard™"; yeni kalkan simgesi.
+- Ebeveyn uygulamasına modern, sade görünüm: teal-lacivert çubuklar, temiz beyaz kartlar, yalnızca hafif altın vurgu.
+
+<!--en-->
+- New name and logo: child app "Guard™", parent app "ProGuard™"; new shield icon.
+- Modern, restrained look for the parent app: teal-navy bars, clean white cards, only a subtle gold accent.
+- In-app titles aligned to the new names.
+
 ## 0.9.30
 - Xəritə artıq boş/ağ qalmır: kafel mənbəyi açar tələb edən Carto-dan açarsız OpenStreetMap-ə keçirildi. Köhnə boş kafel keşi də sıfırlanır.
 - Admin geri düyməsi: ana ekranda birbaşa çıxmaq əvəzinə "çıxmaq istəyirsən?" təsdiqi gəlir; alt səhifələrdə geri dashboard-a qayıdır.

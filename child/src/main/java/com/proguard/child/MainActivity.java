@@ -203,7 +203,7 @@ public class MainActivity extends AppCompatActivity {
     private void showAuth() {
         root = new LinearLayout(this);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(tv("PRO GUARD", 26, TXT, true));
+        root.addView(tv("Guard™", 26, TXT, true));
         root.addView(tv("CHILD DEVICE", 12, CYAN, true));
         root.addView(tv("", 10, MUTED, false));
         EditText email = et("E-poçt", false);
@@ -242,7 +242,7 @@ public class MainActivity extends AppCompatActivity {
     private void showPinGate() {
         root = new LinearLayout(this);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(tv("PRO GUARD", 24, TXT, true));
+        root.addView(tv("Guard™", 24, TXT, true));
         root.addView(tv("Valideyn PIN-i daxil et", 12, CYAN, true));
         EditText pinEt = et("PIN (4+ rəqəm)", true);
         pinEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -523,7 +523,7 @@ public class MainActivity extends AppCompatActivity {
         if (user == null) { showAuth(); return; }
         String uid = user.getUid();
         root = new LinearLayout(this);
-        root.addView(tv("PRO GUARD CHILD", 22, TXT, true));
+        root.addView(tv("Guard™", 22, TXT, true));
         root.addView(tv(user.getEmail() == null ? "" : user.getEmail(), 12, MUTED, false));
         statusText = tv("Yüklənir...", 13, MUTED, false);
         root.addView(statusText);
@@ -788,7 +788,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(locSwitch);
         root.addView(startBtn);
         root.addView(stopBtn);
-        root.addView(tv("Statistika üçün: 'İstifadə statistikası icazəsi' düyməsini bas, siyahıda ProGuard Child-ı tap və icazəni ver.", 11, MUTED, false));
+        root.addView(tv("Statistika üçün: 'İstifadə statistikası icazəsi' düyməsini bas, siyahıda Guard™-ı tap və icazəni ver.", 11, MUTED, false));
         root.addView(sosBtn);
         root.addView(usageBtn);
         Button blockPerm = btnOutline("Proqram blokunu işə sal (bir dəfə)");
@@ -796,7 +796,7 @@ public class MainActivity extends AppCompatActivity {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
             catch (Exception e) { toast("Ayarlar açıla bilmədi."); }
         });
-        root.addView(tv("Blok işləsin deyə siyahıda ProGuard Child-ı tap və aç. Bu, yalnız bağladığın proqramı ana ekrana qaytarır.", 11, MUTED, false));
+        root.addView(tv("Blok işləsin deyə siyahıda Guard™-ı tap və aç. Bu, yalnız bağladığın proqramı ana ekrana qaytarır.", 11, MUTED, false));
         root.addView(blockPerm);
         root.addView(adminBtn);
         root.addView(locSettingsBtn);

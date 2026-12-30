@@ -39,12 +39,14 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends AppCompatActivity {
-    static final int OLIVE = 0xFF4A5636;
-    static final int OLIVE_DEEP = 0xFF2C351C;
-    static final int GOLD = 0xFFF2C200;
-    static final int TEAL = 0xFF3AD4C8;
-    static final int INK = 0xFF2A220C;
-    static final int CREAM = 0xFFF4F1E4;
+    // Modern, təmkinli palitra: dərin teal-navy səthlər, təmiz işıqlı kartlar,
+    // sakit sian aksent və yalnız cüzi qızılı vurğu. (Ad qalır, dəyər yeniləndi.)
+    static final int OLIVE = 0xFF143041;      // əsas çubuqlar (başlıq/alt menyu)
+    static final int OLIVE_DEEP = 0xFF0B1F2B; // tünd fon, dairələr
+    static final int GOLD = 0xFFCBA35B;       // cüzi qızılı aksent
+    static final int TEAL = 0xFF17B3C4;       // sian aksent (+)
+    static final int INK = 0xFF13212E;        // tünd mətn
+    static final int CREAM = 0xFFEEF3F7;      // işıqlı mətn/səth
 
     FirebaseAuth auth;
     FirebaseFirestore db;
