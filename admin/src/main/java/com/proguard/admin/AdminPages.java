@@ -87,8 +87,6 @@ final class AdminPages {
             String err = d.getString("locationError");
             if (err != null && !err.isEmpty()) box.addView(info(a, err));
             box.addView(btn(a, "Giriş kilidi", () -> AdminGate.choose(a)));
-            box.addView(btn(a, "Admin-i gizlət", () -> AdminHide.ask(a)));
-            box.addView(btn(a, "Admin ikonunu qaytar", () -> AdminHide.show(a)));
             box.addView(btn(a, "Yenilənmə", () -> update(a)));
             box.addView(btn(a, "Cihaz ayarları", () -> settings(a, d.getId())));
             box.addView(btn(a, "Bu məkanla zona yarat", () -> {
@@ -126,23 +124,6 @@ final class AdminPages {
                 a.db.collection("devices").document(d.getId()).update("blockedApps", new ArrayList<>(nb));
             }));
         }
-    }
-
-    static void route(MainActivity a) {
-        a.requireDevice(d -> {
-            Double lat = d.getDouble("latitude");
-            Double lng = d.getDouble("longitude");
-            LinearLayout box = sheet(a);
-            box.addView(btn(a, "Xəritədə aç", () -> {
-                if (lat == null || lng == null) { a.toast("Məkan hələ gəlməyib."); return; }
-                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + lat + "," + lng + "?q=" + lat + "," + lng + "(ProGuard)")));
-            }));
-            box.addView(btn(a, "Yaxınlaşdır", () -> { if (a.map != null) a.map.zoomIn(); }));
-            box.addView(btn(a, "Uzaqlaşdır", () -> { if (a.map != null) a.map.zoomOut(); }));
-            box.addView(btn(a, "Cihaza qayıt", () -> { a.cameraLocked = false; a.bindSelected(); }));
-            box.addView(info(a, "Xəritədə uzun bas — yeni zona."));
-            showPage(a, "Marşrut", box);
-        });
     }
 
     static void files(MainActivity a) {

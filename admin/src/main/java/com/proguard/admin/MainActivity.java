@@ -64,8 +64,6 @@ public class MainActivity extends AppCompatActivity {
     boolean homeScreen = true;
     TextView latLine, lngLine, speedLine, chargeLine, batLine, devicePill, mailLine;
     boolean gateOpen;
-    boolean wantHide;
-    ActivityResultLauncher<Intent> roleLauncher;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -76,7 +74,6 @@ public class MainActivity extends AppCompatActivity {
                 new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                         .requestIdToken(getString(R.string.default_web_client_id))
                         .requestEmail().build());
-        roleLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> AdminHide.afterRole(this));
         googleLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                 try {

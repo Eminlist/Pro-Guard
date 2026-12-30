@@ -62,6 +62,11 @@ final class AdminChrome {
         TextView avatar = a.tv("P", 16, MainActivity.OLIVE_DEEP, true);
         avatar.setGravity(Gravity.CENTER);
         avatar.setBackground(a.oval(MainActivity.GOLD));
+        avatar.setOnClickListener(v -> new android.app.AlertDialog.Builder(a)
+                .setTitle("Hesab")
+                .setMessage("Bu hesabdan çıxıb başqa hesabla girmək istəyirsən?")
+                .setPositiveButton("Çıxış", (d, w) -> a.logout())
+                .setNegativeButton("Qal", null).show());
         header.addView(avatar, new LinearLayout.LayoutParams(a.dp(36), a.dp(36)));
         LinearLayout titles = new LinearLayout(a);
         titles.setOrientation(LinearLayout.VERTICAL);
@@ -109,7 +114,6 @@ final class AdminChrome {
         nav.addView(navItem(a, "Canlı", () -> a.requireDevice(d -> AdminLive.open(a, d.getId()))));
         nav.addView(navItem(a, "Əmr", () -> AdminPages.commands(a)));
         nav.addView(navItem(a, "Məlumat", () -> AdminPages.data(a)));
-        nav.addView(navItem(a, "Marşrut", () -> AdminPages.route(a)));
         nav.addView(navItem(a, "Fayllar", () -> AdminPages.files(a)));
         bottom.addView(nav);
         bottom.setElevation(a.dp(8));
