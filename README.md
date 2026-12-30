@@ -1,4 +1,4 @@
-# ProGuard 0.8.0
+# ProGuard
 
 Şəffaf ailə təhlükəsizliyi: Admin + Child Android tətbiqləri (Firebase).
 
